@@ -9,6 +9,7 @@ Davy has a client for each platform, built to send exactly the same requests. Th
 | `Package.swift`, `Sources/`, `Tests/` | The Swift package for iOS and macOS. Swift Package Manager needs `Package.swift` at the root of the repository |
 | `Example/` | The iOS example app |
 | `Android/` | A Gradle project with the Kotlin library, `davy`, and the Android example app, `example`. `version.txt` is the latest release, and `davy/api/api.txt` the library's public API; see [Releasing](#releasing) |
+| `settings.gradle.kts`, `gradle/` | Allows Android Studio to open the root of the repository, by including `Android/` as a composite build. `gradle/` symlinks to `Android/gradle/`'s Gradle and JDK settings, so they only need changing there |
 | `Spec/` | What both clients are tested against: the OpenAPI spec, `openapi.yaml`, and the shared request fixtures, `fixtures.json` |
 | `TestServer/` | A local server to send events to while developing; see [Trying the clients against a server](#trying-the-clients-against-a-server) |
 | `docs/` | This documentation |
@@ -40,7 +41,7 @@ Or open `Package.swift` in Xcode and choose **Product > Test**.
 
 ### Kotlin
 
-Open the `Android` folder in Android Studio, or use the command line with `JAVA_HOME` set to JDK 17 or later, such as the one bundled with Android Studio:
+Open the root of the repository in Android Studio. Or, from the command line, with `JAVA_HOME` set to JDK 17 or later, such as the one bundled with Android Studio:
 
 ```sh
 cd Android
