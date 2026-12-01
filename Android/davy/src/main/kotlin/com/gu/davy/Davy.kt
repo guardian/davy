@@ -1,6 +1,5 @@
 package com.gu.davy
 
-import android.app.Application
 import android.content.Context
 import android.util.Log
 import java.io.Closeable
@@ -55,7 +54,7 @@ public class Davy internal constructor(
         transport = OkHttpTransport(configuration.allowsInsecureHttp),
         retryPolicy = RetryPolicy(),
         captureDiagnostics = Diagnostics(context.applicationContext)::capture,
-        lifecycle = (context.applicationContext as? Application)?.let(::ActivityLifecycleSource),
+        lifecycle = ProcessLifecycleSource(),
     ) {
         if (!OkHttpTransport.allows(configuration.endpoint, configuration.allowsInsecureHttp)) {
             Log.e(TAG, "Davy's endpoint ${configuration.endpoint} isn't HTTPS, so events will be stored but never sent. Use an https URL, or set allowsInsecureHttp during development.")

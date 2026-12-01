@@ -1,5 +1,8 @@
 package com.gu.davy
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
@@ -59,18 +62,23 @@ internal class MockTransport : EventTransport {
     }
 }
 
-/** Drives a real [LifecycleTracker] as if activities started and stopped. */
-internal class FakeLifecycle : LifecycleSource {
-    private var tracker: LifecycleTracker? = null
+/** Drives a real [ProcessLifecycleSource] as if the app moved between the foreground and background. */
+internal class FakeLifecycle : LifecycleSource, LifecycleOwner {
+    // Unsafe skips the main thread check, since local unit tests have no main thread.
+    private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.CREATED }
+    private val source = ProcessLifecycleSource(registry, runOnMainThread = { it() })
 
-    override fun observe(onForeground: () -> Unit, onBackground: () -> Unit): Closeable {
-        tracker = LifecycleTracker(onForeground, onBackground)
-        return Closeable { tracker = null }
+    override val lifecycle: Lifecycle get() = registry
+
+    override fun observe(onForeground: () -> Unit, onBackground: () -> Unit): Closeable = source.observe(onForeground, onBackground)
+
+    fun moveToForeground() {
+        registry.currentState = Lifecycle.State.STARTED
     }
 
-    fun activityStarted() = tracker!!.activityStarted()
-
-    fun activityStopped(isChangingConfigurations: Boolean = false) = tracker!!.activityStopped(isChangingConfigurations)
+    fun moveToBackground() {
+        registry.currentState = Lifecycle.State.CREATED
+    }
 }
 
 /** Diagnostics like Android's, so tests don't depend on the device. */

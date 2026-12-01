@@ -1,8 +1,12 @@
 package com.gu.davy
 
-import android.app.Activity
-import android.app.Application
-import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.MainThread
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import java.io.Closeable
 
 /** Reports when the app moves between the foreground and background. */
@@ -12,54 +16,45 @@ internal fun interface LifecycleSource {
 }
 
 /**
- * Tells when the whole app moves between the foreground and background from its activities
- * starting and stopping. Launching isn't reported, so [onForeground] is only called after
- * [onBackground]. An activity being recreated, such as on rotation, isn't a transition.
+ * Observes the whole app moving between the foreground and background with [ProcessLifecycleOwner],
+ * which ignores an activity being recreated, such as on rotation. Launching isn't reported, so
+ * `onForeground` is only called after `onBackground`.
  *
- * Call it from the main thread, where activity callbacks run.
+ * [Lifecycle] must be observed on the main thread, so [runOnMainThread] runs observing and closing
+ * there, letting [Davy] be created on any thread.
  */
-internal class LifecycleTracker(private val onForeground: () -> Unit, private val onBackground: () -> Unit) {
-    private var startedActivities = 0
-    private var isInBackground = false
+internal class ProcessLifecycleSource(
+    private val lifecycle: Lifecycle = ProcessLifecycleOwner.get().lifecycle,
+    private val runOnMainThread: (() -> Unit) -> Unit = ::runOnMainThread,
+) : LifecycleSource {
 
-    fun activityStarted() {
-        startedActivities += 1
-        if (startedActivities == 1 && isInBackground) {
-            isInBackground = false
-            onForeground()
-        }
-    }
-
-    fun activityStopped(isChangingConfigurations: Boolean) {
-        // Never below zero, in case activities had already started when tracking began.
-        startedActivities = (startedActivities - 1).coerceAtLeast(0)
-        if (startedActivities == 0 && !isChangingConfigurations && !isInBackground) {
-            isInBackground = true
-            onBackground()
-        }
-    }
-}
-
-/** Observes the app's activities with [Application.ActivityLifecycleCallbacks]. */
-internal class ActivityLifecycleSource(private val application: Application) : LifecycleSource {
     override fun observe(onForeground: () -> Unit, onBackground: () -> Unit): Closeable {
-        val tracker = LifecycleTracker(onForeground, onBackground)
-        val callbacks = object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: Activity) = tracker.activityStarted()
+        val observer = object : DefaultLifecycleObserver {
+            private var hasStarted = false
+            var isClosed = false
 
-            override fun onActivityStopped(activity: Activity) = tracker.activityStopped(activity.isChangingConfigurations)
+            override fun onStart(owner: LifecycleOwner) {
+                // The first start is either launching, or the current state replayed when observing begins.
+                if (hasStarted) onForeground() else hasStarted = true
+            }
 
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-
-            override fun onActivityResumed(activity: Activity) = Unit
-
-            override fun onActivityPaused(activity: Activity) = Unit
-
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-
-            override fun onActivityDestroyed(activity: Activity) = Unit
+            override fun onStop(owner: LifecycleOwner) = onBackground()
         }
-        application.registerActivityLifecycleCallbacks(callbacks)
-        return Closeable { application.unregisterActivityLifecycleCallbacks(callbacks) }
+        runOnMainThread {
+            if (!observer.isClosed) lifecycle.addObserver(observer)
+        }
+        return Closeable {
+            runOnMainThread {
+                observer.isClosed = true
+                lifecycle.removeObserver(observer)
+            }
+        }
+    }
+
+    private companion object {
+        fun runOnMainThread(block: () -> Unit) {
+            val mainLooper = Looper.getMainLooper()
+            if (Looper.myLooper() == mainLooper) block() else Handler(mainLooper).post(block)
+        }
     }
 }

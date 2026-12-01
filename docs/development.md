@@ -13,7 +13,7 @@ Davy has a client for each platform, built to send exactly the same requests. Th
 | `TestServer/` | A local server to send events to while developing; see [Trying the clients against a server](#trying-the-clients-against-a-server) |
 | `docs/` | This documentation |
 
-The Swift library has no runtime dependencies. Android uses OkHttp for its isolated telemetry HTTP client. Yams, SnakeYAML, org.json, and AndroidX Test are test-only dependencies.
+The Swift library has no runtime dependencies. Android uses OkHttp for its isolated telemetry HTTP client, and AndroidX Lifecycle's `ProcessLifecycleOwner` to tell when the app moves to the background, pinned to the oldest version Davy needs so it never upgrades an app's own copy. Yams, SnakeYAML, org.json, and AndroidX Test are test-only dependencies.
 
 ## Keeping the clients in step
 
