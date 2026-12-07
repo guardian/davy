@@ -11,7 +11,7 @@ import java.util.UUID
  * logged and sent each minute over the last hour, for checking your events during development.
  *
  * Get one with [Davy.debugSnapshot], or a new one each time something changes with
- * [Davy.addDebugListener]. [com.gu.davy.debug.DavyDebugActivity] shows the same information. Times are in
+ * [Davy.addDebugListener]. [DavyDebugActivity] shows the same information. Times are in
  * milliseconds since 1970.
  *
  * @property pending Events stored on disk that the server hasn't accepted or rejected yet, oldest

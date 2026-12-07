@@ -165,7 +165,7 @@ internal object DavyJson {
 
     /**
      * [json], an object or array, indented with sorted keys for showing
-     * request bodies in [com.gu.davy.debug.DavyDebugActivity]. `null` if it isn't valid JSON.
+     * request bodies in [com.gu.davy.DavyDebugActivity]. `null` if it isn't valid JSON.
      */
     fun prettyJson(json: String): String? {
         val tokener = JSONTokener(json)

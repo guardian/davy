@@ -6,7 +6,7 @@
     <application>
         <!-- Lists pending and sent events during development. Only Davy starts it. -->
         <activity
-            android:name=".debug.DavyDebugActivity"
+            android:name=".DavyDebugActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.Light.DarkActionBar" />
     </application>

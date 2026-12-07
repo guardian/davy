@@ -49,7 +49,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 /**
- * Lists the events a [com.gu.davy.Davy] instance is waiting to send and the events it has recently sent, so
+ * Lists the events a [Davy] instance is waiting to send and the events it has recently sent, so
  * you can check your events during development.
  *
  * The top of the list shows the current session ID, and how many events were logged since launch
@@ -70,9 +70,9 @@ import kotlin.math.roundToInt
  * ```
  *
  * Events are listed as sent, and requests are listed, only if they were sent since the instance was
- * created, up to [com.gu.davy.DavyConfiguration.debugHistoryLimit]. Unlike the Swift client's debug view, it doesn't chart
+ * created, up to [DavyConfiguration.debugHistoryLimit]. Unlike the Swift client's debug view, it doesn't chart
  * each minute's activity, since Android has no built-in chart; the counts are in
- * [com.gu.davy.DavyDebugSnapshot.activity]. It's a development tool, so its text is in English and isn't
+ * [DavyDebugSnapshot.activity]. It's a development tool, so its text is in English and isn't
  * localized.
  */
 @SuppressLint("SetTextI18n")
