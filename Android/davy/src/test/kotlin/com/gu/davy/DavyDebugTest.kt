@@ -4,6 +4,7 @@ import com.gu.davy.network.EventTransport
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session
+import com.gu.davy.storage.FileEventStore
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -134,7 +135,7 @@ class DavyDebugTest {
     @Test
     fun debugCountsEveryLoggedEventAsPendingOrSent() {
         val directory = directory()
-        val store =FileEventStore(File(directory, "events"))
+        val store = FileEventStore(File(directory, "events"))
         val session = testSession()
         val now = System.currentTimeMillis()
         // Left over from earlier launches: one logged before the last hour, one expired, and one
@@ -186,12 +187,14 @@ class DavyDebugTest {
         assertEquals(listOf(500, 200), requests.map { it.statusCode })
         assertEquals(2, requests.map { it.id }.toSet().size)
         assertEquals(transport.requests.map { it.body.decodeToString() }, requests.map { it.body })
-        for (request in requests) {
-            assertEquals(mapOf("Accept-Language" to "*", "User-Agent" to "Davy", "Content-Type" to "application/json", "Authorization" to "Bearer token"), request.headers)
-            assertEquals(listOf("checkout_started", "checkout_finished"), JSONObject(request.body).getJSONArray("events").objects().map { it.getString("name") })
-            assertEquals(pending.map { it.id }, request.eventIds)
-            assertTrue(request.durationMillis >= 0)
-            assertTrue(request.sentAtMillis in start..end)
+        for ((_, headers, body, eventIds, sentAtMillis, durationMillis) in requests) {
+            assertEquals(mapOf("Accept-Language" to "*", "User-Agent" to "Davy", "Content-Type" to "application/json", "Authorization" to "Bearer token"),
+                headers
+            )
+            assertEquals(listOf("checkout_started", "checkout_finished"), JSONObject(body).getJSONArray("events").objects().map { it.getString("name") })
+            assertEquals(pending.map { it.id }, eventIds)
+            assertTrue(durationMillis >= 0)
+            assertTrue(sentAtMillis in start..end)
         }
         assertTrue(requests[0].sentAtMillis <= requests[1].sentAtMillis)
     }
