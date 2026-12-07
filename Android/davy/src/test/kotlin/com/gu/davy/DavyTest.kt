@@ -326,23 +326,34 @@ class DavyTest {
             val lifecycle = FakeLifecycle()
             val telemetry = makeDavy(directory(), transport, logsAppLifecycleEvents = logsAppLifecycleEvents, lifecycle = lifecycle).tracked()
 
-            // Like launching, an activity starting before the app ever leaves the foreground isn't logged.
-            lifecycle.activityStarted()
+            // Like launching, the app reaching the foreground before it ever leaves it isn't logged.
+            lifecycle.moveToForeground()
             telemetry.log(Event.Breadcrumb("checkout_started"))
-            // Recreating an activity, such as on rotation, isn't a transition.
-            lifecycle.activityStopped(isChangingConfigurations = true)
-            lifecycle.activityStarted()
-            lifecycle.activityStopped()
+            lifecycle.moveToBackground()
             // The debounce interval is long, so only backgrounding sends these.
             val firstFlush = listOf("checkout_started") + if (logsAppLifecycleEvents) listOf("app_backgrounded") else emptyList()
             assertTrue("$logsAppLifecycleEvents", waitUntil { transport.sentNames == firstFlush })
 
             telemetry.log(Event.Breadcrumb("checkout_finished"))
-            lifecycle.activityStarted()
-            lifecycle.activityStopped()
+            lifecycle.moveToForeground()
+            lifecycle.moveToBackground()
             val secondFlush = listOf("checkout_finished") + if (logsAppLifecycleEvents) listOf("app_foregrounded", "app_backgrounded") else emptyList()
             assertTrue("$logsAppLifecycleEvents", waitUntil { transport.sentNames == firstFlush + secondFlush })
         }
+    }
+
+    @Test
+    fun creatingWhileInTheForegroundDoesNotLogATransition() {
+        val transport = MockTransport()
+        val lifecycle = FakeLifecycle().apply { moveToForeground() }
+        val telemetry = makeDavy(directory(), transport, logsAppLifecycleEvents = true, lifecycle = lifecycle).tracked()
+
+        telemetry.log(Event.Breadcrumb("checkout_started"))
+        lifecycle.moveToBackground()
+        lifecycle.moveToForeground()
+        telemetry.flush()
+
+        assertTrue(waitUntil { transport.sentNames == listOf("checkout_started", "app_backgrounded", "app_foregrounded") })
     }
 
     @Test
