@@ -1,5 +1,10 @@
 package com.gu.davy
 
+import com.gu.davy.network.DeliveryOutcome
+import com.gu.davy.network.HttpRequest
+import com.gu.davy.network.OkHttpTransport
+import com.gu.davy.network.RequestBuilder
+import com.gu.davy.network.deliver
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session
 import org.junit.After
@@ -85,7 +90,7 @@ class OkHttpTransportTest {
         val event = EventRecord.from(Event.Breadcrumb("checkout_started"), timestampMillis = 1_700_000_000_000)
         val request = RequestBuilder(
             DavyConfiguration(
-                endpoint = java.net.URI("${server.url}/events"),
+                endpoint = URI("${server.url}/events"),
                 headers = mapOf(
                     "X-Api-Key" to "secret",
                     "user-agent" to "Custom/1.0",
@@ -115,7 +120,13 @@ class OkHttpTransportTest {
     fun noResponseIsAFailure() {
         val port = ServerSocket(0).use { it.localPort }
 
-        val result = OkHttpTransport(allowsInsecureHttp = true).deliver(HttpRequest("http://127.0.0.1:$port/events", emptyMap(), ByteArray(0)))
+        val result = OkHttpTransport(allowsInsecureHttp = true).deliver(
+            HttpRequest(
+                "http://127.0.0.1:$port/events",
+                emptyMap(),
+                ByteArray(0)
+            )
+        )
 
         assertNull(result.statusCode)
         assertTrue(result.outcome.toString(), result.outcome is DeliveryOutcome.Failed)

@@ -1,5 +1,8 @@
 package com.gu.davy
 
+import com.gu.davy.network.DeliveryOutcome
+import com.gu.davy.network.HttpRequest
+import com.gu.davy.network.RequestBuilder
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session
@@ -208,9 +211,21 @@ class SpecConformanceTest {
             "no events" to changingBody(batch) { it.put("events", org.json.JSONArray()) },
             "missing sent_at in body" to changingBody(batch) { it.remove("sent_at") },
             "sent_at without milliseconds" to changingBody(batch) { it.put("sent_at", "2026-11-09T11:39:00Z") },
-            "query string on batch endpoint" to HttpRequest("${batch.url}?key=123", batch.headers, batch.body),
-            "wrong User-Agent" to HttpRequest(batch.url, batch.headers + ("User-Agent" to "Dalvik/2.1.0"), batch.body),
-            "wrong Accept-Language" to HttpRequest(batch.url, batch.headers + ("Accept-Language" to "en-GB"), batch.body),
+            "query string on batch endpoint" to HttpRequest(
+                "${batch.url}?key=123",
+                batch.headers,
+                batch.body
+            ),
+            "wrong User-Agent" to HttpRequest(
+                batch.url,
+                batch.headers + ("User-Agent" to "Dalvik/2.1.0"),
+                batch.body
+            ),
+            "wrong Accept-Language" to HttpRequest(
+                batch.url,
+                batch.headers + ("Accept-Language" to "en-GB"),
+                batch.body
+            ),
         )
         val missed = breakages.filter { (_, request) -> spec.violations(request).isEmpty() }.keys
         assertTrue("Not caught: $missed", missed.isEmpty())

@@ -1,10 +1,12 @@
-package com.gu.davy
+package com.gu.davy.network
 
+import com.gu.davy.DavyConfiguration
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session
 import java.net.URI
 import java.security.MessageDigest
+import kotlin.collections.iterator
 
 /** A `POST` request ready to be sent by an [EventTransport]. */
 internal class HttpRequest(
