@@ -15,6 +15,17 @@ Davy has a client for each platform, built to send exactly the same requests. Th
 
 The Swift library has no runtime dependencies. Android uses OkHttp for its isolated telemetry HTTP client. Yams, SnakeYAML, org.json, and AndroidX Test are test-only dependencies.
 
+### Android library structure
+
+The Kotlin library, in `Android/davy/src/main/kotlin/com/gu/davy`, is split by responsibility. Everything outside `com.gu.davy` is `internal`, so it can move freely; `com.gu.davy` holds the public API, which can't move without a major release.
+
+- **`com.gu.davy`:** The public API apps import (`Davy`, `DavyConfiguration`, `Event`, `DavyDebugSnapshot`, `DavyDebugActivity`), and `EventPipeline`, which stores and sends events using the packages below.
+- **`payload`:** What's sent to the server and stored on disk, as defined in `Spec/openapi.yaml`: events, sessions, the rules for `info` values, and the JSON encoding. Changes here usually mean changing the spec, fixtures, and Swift client too.
+- **`network`:** HTTP: building and sending requests, reading responses and `Retry-After`, and how long to wait before retrying.
+- **`storage`:** Saving pending events to disk and reading them back.
+- **`platform`:** Android system hooks: diagnostics added to errors, and when the app moves between the foreground and background.
+- **`debug`:** Search and filtering for `DavyDebugActivity`.
+
 ## Keeping the clients in step
 
 Both clients' tests check what they send against `Spec/`:
