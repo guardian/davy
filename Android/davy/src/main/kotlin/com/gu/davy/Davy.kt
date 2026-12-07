@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.gu.davy.network.EventTransport
 import com.gu.davy.network.OkHttpTransport
+import com.gu.davy.network.RetryPolicy
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.InfoValues
 import com.gu.davy.payload.Session
@@ -185,7 +186,7 @@ public class Davy internal constructor(
      * Stops sending events.
      *
      * By default, this is the [DavyConfiguration.Mode.LOCAL_ONLY] mode: events are still logged,
-     * stored on disk, and shown in [DavyDebugActivity], and are sent once [start] is called, unless
+     * stored on disk, and shown in [com.gu.davy.debug.DavyDebugActivity], and are sent once [start] is called, unless
      * they're older than [DavyConfiguration.maxEventAge] by then.
      *
      * With [deleteAll] set, this is the [DavyConfiguration.Mode.OFF] mode instead: every event
@@ -217,7 +218,7 @@ public class Davy internal constructor(
 
     /**
      * Returns the events waiting to be sent, the events and requests recently sent, and the most
-     * recent failure to send, for checking your events during development. [DavyDebugActivity]
+     * recent failure to send, for checking your events during development. [com.gu.davy.debug.DavyDebugActivity]
      * shows the same information. Includes every event logged before this call.
      */
     public suspend fun debugSnapshot(): DavyDebugSnapshot = suspendCoroutine { continuation ->

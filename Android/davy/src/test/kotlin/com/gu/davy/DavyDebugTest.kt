@@ -134,7 +134,7 @@ class DavyDebugTest {
     @Test
     fun debugCountsEveryLoggedEventAsPendingOrSent() {
         val directory = directory()
-        val store = _root_ide_package_.com.gu.davy.storage.FileEventStore(File(directory, "events"))
+        val store =FileEventStore(File(directory, "events"))
         val session = testSession()
         val now = System.currentTimeMillis()
         // Left over from earlier launches: one logged before the last hour, one expired, and one

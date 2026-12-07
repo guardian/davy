@@ -18,16 +18,26 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.BaseAdapter
-import android.widget.Spinner
-import android.widget.SearchView
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
+import android.widget.SearchView
+import android.widget.Spinner
 import android.widget.TextView
+import com.gu.davy.debug.DebugEventFilter
+import com.gu.davy.debug.DebugEventItem
+import com.gu.davy.debug.DebugEventStatus
+import com.gu.davy.debug.description
+import com.gu.davy.debug.eventCountTitle
+import com.gu.davy.debug.matches
+import com.gu.davy.debug.prettyBody
+import com.gu.davy.debug.requestsContaining
+import com.gu.davy.debug.requestsNewestFirst
+import com.gu.davy.debug.statusTitle
 import com.gu.davy.payload.DavyJson
 import java.io.Closeable
 import java.lang.ref.WeakReference
@@ -39,7 +49,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 /**
- * Lists the events a [Davy] instance is waiting to send and the events it has recently sent, so
+ * Lists the events a [com.gu.davy.Davy] instance is waiting to send and the events it has recently sent, so
  * you can check your events during development.
  *
  * The top of the list shows the current session ID, and how many events were logged since launch
@@ -60,9 +70,9 @@ import kotlin.math.roundToInt
  * ```
  *
  * Events are listed as sent, and requests are listed, only if they were sent since the instance was
- * created, up to [DavyConfiguration.debugHistoryLimit]. Unlike the Swift client's debug view, it doesn't chart
+ * created, up to [com.gu.davy.DavyConfiguration.debugHistoryLimit]. Unlike the Swift client's debug view, it doesn't chart
  * each minute's activity, since Android has no built-in chart; the counts are in
- * [DavyDebugSnapshot.activity]. It's a development tool, so its text is in English and isn't
+ * [com.gu.davy.DavyDebugSnapshot.activity]. It's a development tool, so its text is in English and isn't
  * localized.
  */
 @SuppressLint("SetTextI18n")

@@ -48,7 +48,7 @@ import kotlin.time.Duration.Companion.seconds
  *   [android.content.Context.getNoBackupFilesDir], as the default is, so pending events are never
  *   restored onto another device; Davy can't exclude other directories from Auto Backup.
  * @property debugHistoryLimit How many sent events, and how many requests, to keep in memory for
- *   [Davy.debugSnapshot] and [DavyDebugActivity]. The oldest are dropped once there are more. `0`
+ *   [Davy.debugSnapshot] and [com.gu.davy.debug.DavyDebugActivity]. The oldest are dropped once there are more. `0`
  *   keeps none. The history isn't stored on disk, so it starts empty each time an instance is
  *   created. Each request is kept with its body, so lower this if memory is tight.
  * @property allowsInsecureHttp Allows plain HTTP for development. Defaults to `false`.
@@ -85,7 +85,7 @@ public data class DavyConfiguration(
          */
         OFF,
 
-        /** Events are stored on disk and shown in [DavyDebugActivity], but not sent until [Davy.start] is called. */
+        /** Events are stored on disk and shown in [com.gu.davy.debug.DavyDebugActivity], but not sent until [Davy.start] is called. */
         LOCAL_ONLY,
 
         /** Events are stored and sent. */

@@ -13,7 +13,7 @@ internal data class EventRecord(
     val type: Type,
     val name: String,
     /**
-     * Additional details, as [String], [Lsong], [Double], or [Boolean] values. `null` when empty, so
+     * Additional details, as [String], [Long], [Double], or [Boolean] values. `null` when empty, so
      * the field is omitted.
      */
     val info: Map<String, Any>?,

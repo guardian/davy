@@ -1,5 +1,6 @@
-package com.gu.davy
+package com.gu.davy.debug
 
+import com.gu.davy.DavyDebugSnapshot
 import com.gu.davy.payload.DavyJson
 
 /** Where an event is in its journey to the server. */

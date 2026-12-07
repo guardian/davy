@@ -4,11 +4,14 @@ import android.util.Log
 import com.gu.davy.network.DeliveryOutcome
 import com.gu.davy.network.EventTransport
 import com.gu.davy.network.RequestBuilder
+import com.gu.davy.network.RetryPolicy
 import com.gu.davy.network.deliver
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session
 import com.gu.davy.platform.Diagnostics
+import com.gu.davy.storage.FileEventStore
+import com.gu.davy.storage.StoredEvent
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -44,9 +47,9 @@ internal class EventPipeline(
     private val retryPolicy: RetryPolicy,
 ) {
     /** Pending events to send in one request, all from the same session. */
-    private class Delivery(val stored: List<com.gu.davy.storage.StoredEvent>, val session: Session, val events: List<EventRecord>)
+    private class Delivery(val stored: List<StoredEvent>, val session: Session, val events: List<EventRecord>)
 
-    private class Pending(val stored: com.gu.davy.storage.StoredEvent, val session: Session, val event: EventRecord)
+    private class Pending(val stored: StoredEvent, val session: Session, val event: EventRecord)
 
     private val batchSize = configuration.batchSize.coerceAtLeast(1)
     private val requestBuilder = RequestBuilder(configuration)
@@ -63,7 +66,7 @@ internal class EventPipeline(
         Thread(it, "Davy network").apply { isDaemon = true }
     }
 
-    private lateinit var store: com.gu.davy.storage.FileEventStore
+    private lateinit var store: FileEventStore
     private var debounce: ScheduledFuture<*>? = null
 
     /** Waits out a backoff or a server-requested pause, then sends again. */
@@ -110,7 +113,7 @@ internal class EventPipeline(
     /** Reads pending events from disk and starts sending any left over from a previous session. */
     fun start() {
         submit {
-            store = _root_ide_package_.com.gu.davy.storage.FileEventStore(
+            store = FileEventStore(
                 File(
                     storageDirectory,
                     "events"
@@ -436,9 +439,9 @@ internal class EventPipeline(
     }
 
     /** Discards invalid records and records not bound to the configured endpoint. */
-    private fun decode(batch: List<com.gu.davy.storage.StoredEvent>): List<Pending> {
-        val undecodable = mutableListOf<com.gu.davy.storage.StoredEvent>()
-        val otherDestination = mutableListOf<com.gu.davy.storage.StoredEvent>()
+    private fun decode(batch: List<StoredEvent>): List<Pending> {
+        val undecodable = mutableListOf<StoredEvent>()
+        val otherDestination = mutableListOf<StoredEvent>()
         val decoded = batch.mapNotNull { stored ->
             val pending = DavyJson.parsePendingEvent(stored.data.decodeToString())
             when {
