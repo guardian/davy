@@ -1,5 +1,6 @@
 package com.gu.davy
 
+import com.gu.davy.network.RequestBuilder
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import org.json.JSONObject

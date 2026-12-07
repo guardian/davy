@@ -1,5 +1,6 @@
 package com.gu.davy
 
+import com.gu.davy.network.EventTransport
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session

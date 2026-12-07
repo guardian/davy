@@ -1,6 +1,10 @@
 package com.gu.davy
 
 import android.util.Log
+import com.gu.davy.network.DeliveryOutcome
+import com.gu.davy.network.EventTransport
+import com.gu.davy.network.RequestBuilder
+import com.gu.davy.network.deliver
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session

@@ -1,4 +1,4 @@
-package com.gu.davy
+package com.gu.davy.network
 
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
