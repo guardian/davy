@@ -1,5 +1,7 @@
 package com.gu.davy
 
+import com.gu.davy.payload.DavyJson
+import com.gu.davy.payload.EventRecord
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals

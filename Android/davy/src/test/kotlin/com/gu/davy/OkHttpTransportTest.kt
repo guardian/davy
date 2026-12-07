@@ -1,5 +1,7 @@
 package com.gu.davy
 
+import com.gu.davy.payload.EventRecord
+import com.gu.davy.payload.Session
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -15,6 +17,7 @@ import java.net.CookieManager
 import java.net.HttpCookie
 import java.net.ServerSocket
 import java.net.URI
+import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -78,7 +81,7 @@ class OkHttpTransportTest {
     @Test
     fun sendsTheMethodHeadersAndBodyAndReadsTheResponse() {
         val server = server("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 120\r\nContent-Length: 4\r\nConnection: close\r\n\r\nslow")
-        val session = Session(java.util.UUID.randomUUID(), null, null, null, Session.OS, "15.0.0", null, null)
+        val session = Session(UUID.randomUUID(), null, null, null, Session.OS, "15.0.0", null, null)
         val event = EventRecord.from(Event.Breadcrumb("checkout_started"), timestampMillis = 1_700_000_000_000)
         val request = RequestBuilder(
             DavyConfiguration(

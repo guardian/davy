@@ -1,8 +1,9 @@
-package com.gu.davy
+package com.gu.davy.payload
 
+import com.gu.davy.Event
 import java.util.UUID
 
-/** A logged [Event] as it is sent in a request. */
+/** A logged [com.gu.davy.Event] as it is sent in a request. */
 internal data class EventRecord(
     /**
      * A random identifier generated when the event is logged and sent unchanged with every attempt,
@@ -12,7 +13,7 @@ internal data class EventRecord(
     val type: Type,
     val name: String,
     /**
-     * Additional details, as [String], [Long], [Double], or [Boolean] values. `null` when empty, so
+     * Additional details, as [String], [Lsong], [Double], or [Boolean] values. `null` when empty, so
      * the field is omitted.
      */
     val info: Map<String, Any>?,

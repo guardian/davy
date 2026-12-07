@@ -1,5 +1,7 @@
 package com.gu.davy
 
+import com.gu.davy.payload.InfoValues
+import com.gu.davy.payload.Session
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
@@ -177,7 +179,8 @@ internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).map(::ge
 internal fun JSONObject.strings(): Map<String, String> = keys().asSequence().associateWith(::getString)
 
 /** An `info` object's values as [String], [Long], [Double], or [Boolean]. */
-internal fun JSONObject.infoValues(): Map<String, Any> = keys().asSequence().associateWith { checkNotNull(InfoValues.normalize(get(it))) }
+internal fun JSONObject.infoValues(): Map<String, Any> = keys().asSequence().associateWith { checkNotNull(
+    InfoValues.normalize(get(it))) }
 
 /** `info` without the diagnostics added to errors. */
 internal fun JSONObject.loggedInfo(): Map<String, Any>? =

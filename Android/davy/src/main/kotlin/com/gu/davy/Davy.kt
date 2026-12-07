@@ -3,6 +3,9 @@ package com.gu.davy
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import com.gu.davy.payload.EventRecord
+import com.gu.davy.payload.InfoValues
+import com.gu.davy.payload.Session
 import java.io.Closeable
 import java.io.File
 import java.util.UUID
