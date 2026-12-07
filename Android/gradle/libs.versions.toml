@@ -4,6 +4,7 @@ agp = "9.5.1"
 # META-INF/com/android/build/gradle/aar-metadata.properties). 5.5.1 requires apps to compile against
 # API 37, which would force every app using Davy to do the same; 5.3.2 requires nothing.
 okhttp = "5.3.2"
+lifecycle = "2.6.2"
 junit = "4.13.2"
 json = "20260814"
 snakeyaml = "2.7"
@@ -13,6 +14,7 @@ metalava = "0.5.1"
 
 [libraries]
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycle" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 json = { group = "org.json", name = "json", version.ref = "json" }
 snakeyaml = { group = "org.yaml", name = "snakeyaml", version.ref = "snakeyaml" }
