@@ -3,6 +3,7 @@ package com.gu.davy
 import com.gu.davy.network.RequestBuilder
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
+import com.gu.davy.platform.Diagnostics
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals

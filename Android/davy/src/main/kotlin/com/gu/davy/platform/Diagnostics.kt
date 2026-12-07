@@ -1,4 +1,4 @@
-package com.gu.davy
+package com.gu.davy.platform
 
 import android.content.Context
 import android.os.Build
@@ -28,7 +28,7 @@ internal class Diagnostics(context: Context) {
      *
      * - `cpu_percent`: CPU time used by all the app's threads as a percentage of one core, so it can
      *   be over 100 on a device with several cores. Averaged since the previous error at least a
-     *   second earlier, or since [Davy] was created.
+     *   second earlier, or since [com.gu.davy.Davy] was created.
      * - `memory_used_mb`: the app's Java and native heap use, in megabytes.
      * - `memory_available_mb`: how many more megabytes the Java heap can grow before the app runs
      *   out of memory.

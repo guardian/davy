@@ -6,6 +6,9 @@ import com.gu.davy.network.HttpResponse
 import com.gu.davy.network.RequestBuilder
 import com.gu.davy.payload.InfoValues
 import com.gu.davy.payload.Session
+import com.gu.davy.platform.Diagnostics
+import com.gu.davy.platform.LifecycleSource
+import com.gu.davy.platform.LifecycleTracker
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
@@ -66,7 +69,7 @@ internal class MockTransport : EventTransport {
     }
 }
 
-/** Drives a real [LifecycleTracker] as if activities started and stopped. */
+/** Drives a real [com.gu.davy.platform.LifecycleTracker] as if activities started and stopped. */
 internal class FakeLifecycle : LifecycleSource {
     private var tracker: LifecycleTracker? = null
 
