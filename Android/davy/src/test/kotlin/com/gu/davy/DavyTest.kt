@@ -363,7 +363,7 @@ class DavyTest {
     fun eventsOlderThanMaxEventAgeAreDiscarded() {
         val directory = directory()
         val eventsDirectory = File(directory, "events")
-        val store = FileEventStore(eventsDirectory)
+        val store = _root_ide_package_.com.gu.davy.storage.FileEventStore(eventsDirectory)
         val session = testSession()
         val now = System.currentTimeMillis()
         for ((name, loggedAt) in listOf("expired" to now - 31.days.inWholeMilliseconds, "recent" to now - 29.days.inWholeMilliseconds)) {
@@ -376,14 +376,14 @@ class DavyTest {
         telemetry.flushAndWaitBlocking()
 
         assertEquals(listOf("recent"), transport.sentNames)
-        assertEquals(0, FileEventStore(eventsDirectory).count)
+        assertEquals(0, _root_ide_package_.com.gu.davy.storage.FileEventStore(eventsDirectory).count)
     }
 
     @Test
     fun onlyEventsBoundToTheCurrentEndpointAreSent() {
         val directory = directory()
         val eventsDirectory = File(directory, "events")
-        val store = FileEventStore(eventsDirectory)
+        val store = _root_ide_package_.com.gu.davy.storage.FileEventStore(eventsDirectory)
         val session = testSession()
         val loggedAt = System.currentTimeMillis() - 60_000
         val oldDestination = RequestBuilder(DavyConfiguration(URI("https://example.com/old"))).destination
@@ -399,14 +399,15 @@ class DavyTest {
         telemetry.flushAndWaitBlocking()
 
         assertEquals(listOf("current"), transport.sentNames)
-        assertEquals(0, FileEventStore(eventsDirectory).count)
+        assertEquals(0, _root_ide_package_.com.gu.davy.storage.FileEventStore(eventsDirectory).count)
     }
 
     @Test
     fun undecodableStoredEventsAreDiscardedWithoutBlockingTheQueue() {
         val directory = directory()
         val eventsDirectory = File(directory, "events")
-        FileEventStore(eventsDirectory).append("""{"not":"an event"}""".toByteArray(), System.currentTimeMillis() - 60_000)
+        _root_ide_package_.com.gu.davy.storage.FileEventStore(eventsDirectory)
+            .append("""{"not":"an event"}""".toByteArray(), System.currentTimeMillis() - 60_000)
 
         val transport = MockTransport()
         val telemetry = makeDavy(directory, transport).tracked()
@@ -414,7 +415,7 @@ class DavyTest {
         telemetry.flushAndWaitBlocking()
 
         assertEquals(listOf("event-0"), transport.sentNames)
-        assertEquals(0, FileEventStore(eventsDirectory).count)
+        assertEquals(0, _root_ide_package_.com.gu.davy.storage.FileEventStore(eventsDirectory).count)
     }
 
     @Test
