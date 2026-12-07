@@ -8,6 +8,7 @@ import com.gu.davy.network.deliver
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session
+import com.gu.davy.platform.Diagnostics
 import java.io.Closeable
 import java.io.File
 import java.io.IOException

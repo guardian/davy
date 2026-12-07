@@ -8,6 +8,9 @@ import com.gu.davy.network.OkHttpTransport
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.InfoValues
 import com.gu.davy.payload.Session
+import com.gu.davy.platform.ActivityLifecycleSource
+import com.gu.davy.platform.Diagnostics
+import com.gu.davy.platform.LifecycleSource
 import java.io.Closeable
 import java.io.File
 import java.util.UUID
