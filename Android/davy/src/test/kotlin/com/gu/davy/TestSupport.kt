@@ -70,7 +70,7 @@ internal class MockTransport : EventTransport {
     }
 }
 
-/** Drives a real [com.gu.davy.platform.LifecycleTracker] as if activities started and stopped. */
+/** Drives a real [LifecycleTracker] as if activities started and stopped. */
 internal class FakeLifecycle : LifecycleSource {
     private var tracker: LifecycleTracker? = null
 

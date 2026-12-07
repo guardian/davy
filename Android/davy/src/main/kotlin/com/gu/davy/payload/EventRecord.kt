@@ -3,7 +3,7 @@ package com.gu.davy.payload
 import com.gu.davy.Event
 import java.util.UUID
 
-/** A logged [com.gu.davy.Event] as it is sent in a request. */
+/** A logged [Event] as it is sent in a request. */
 internal data class EventRecord(
     /**
      * A random identifier generated when the event is logged and sent unchanged with every attempt,
