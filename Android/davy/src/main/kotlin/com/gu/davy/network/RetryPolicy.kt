@@ -1,4 +1,4 @@
-package com.gu.davy
+package com.gu.davy.network
 
 import kotlin.random.Random
 import kotlin.time.Duration

@@ -10,8 +10,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
-import kotlin.collections.iterator
-import kotlin.text.iterator
 
 /**
  * The fixed JSON encoding used for requests and storage, so every client sends the same shape.
@@ -167,7 +165,7 @@ internal object DavyJson {
 
     /**
      * [json], an object or array, indented with sorted keys for showing
-     * request bodies in [com.gu.davy.DavyDebugActivity]. `null` if it isn't valid JSON.
+     * request bodies in [com.gu.davy.debug.DavyDebugActivity]. `null` if it isn't valid JSON.
      */
     fun prettyJson(json: String): String? {
         val tokener = JSONTokener(json)

@@ -4,6 +4,7 @@ import com.gu.davy.network.EventTransport
 import com.gu.davy.network.HttpRequest
 import com.gu.davy.network.HttpResponse
 import com.gu.davy.network.RequestBuilder
+import com.gu.davy.network.RetryPolicy
 import com.gu.davy.payload.InfoValues
 import com.gu.davy.payload.Session
 import com.gu.davy.platform.Diagnostics
@@ -187,8 +188,9 @@ internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).map(::ge
 internal fun JSONObject.strings(): Map<String, String> = keys().asSequence().associateWith(::getString)
 
 /** An `info` object's values as [String], [Long], [Double], or [Boolean]. */
-internal fun JSONObject.infoValues(): Map<String, Any> = keys().asSequence().associateWith { checkNotNull(
-    InfoValues.normalize(get(it))) }
+internal fun JSONObject.infoValues(): Map<String, Any> = keys().asSequence().associateWith {
+    checkNotNull(InfoValues.normalize(get(it)))
+}
 
 /** `info` without the diagnostics added to errors. */
 internal fun JSONObject.loggedInfo(): Map<String, Any>? =

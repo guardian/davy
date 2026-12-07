@@ -1,5 +1,14 @@
 package com.gu.davy
 
+import com.gu.davy.debug.DebugEventFilter
+import com.gu.davy.debug.DebugEventItem
+import com.gu.davy.debug.description
+import com.gu.davy.debug.eventCountTitle
+import com.gu.davy.debug.matches
+import com.gu.davy.debug.prettyBody
+import com.gu.davy.debug.requestsContaining
+import com.gu.davy.debug.requestsNewestFirst
+import com.gu.davy.debug.statusTitle
 import com.gu.davy.payload.EventRecord
 import org.junit.Assert.assertEquals
 import org.junit.Test

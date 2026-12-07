@@ -8,7 +8,6 @@ import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import kotlin.collections.iterator
 
 /** A response's status code and header fields. */
 internal class HttpResponse(
