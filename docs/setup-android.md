@@ -80,6 +80,6 @@ Or use `DavyDebugActivity.intent(context, telemetry)` to start it some other way
 
 `Android/example` is an app that owns one instance in its `Application` subclass, logs events from buttons, sends them when it moves to the background, and opens the debug screen from **Debug Events**. Its configuration sets every option, with a comment explaining each one.
 
-To run it, open the `Android` folder in Android Studio, choose the **example** run configuration and a device, and click **Run**. Or, from the command line, run `./gradlew :example:installDebug` in the `Android` folder.
+To run it, open the root of the repository in Android Studio, choose the **example** run configuration and a device, and click **Run**. Or, from the command line, run `./gradlew :example:installDebug` in the `Android` folder.
 
 Debug builds send events to the [test server](development.md#trying-the-clients-against-a-server) at `http://localhost:8080/events`. To see events arrive, start the server. The emulator or device reaches it at `localhost` through `adb reverse tcp:8080 tcp:8080`, which Android forgets whenever the emulator restarts or the device reconnects, so every debug build runs it on each connected emulator and device for you. If you connect one after building, run it yourself. Debug builds allow plain HTTP to `localhost` only. Without the server, requests fail and events stay pending, which shows how failures and retries appear in the debug screen. Watch them in Logcat with the `Davy` tag. Release builds use a placeholder endpoint; replace it with your own.
