@@ -1,5 +1,7 @@
 package com.gu.davy
 
+import com.gu.davy.payload.DavyJson
+
 /** Where an event is in its journey to the server. */
 internal sealed class DebugEventStatus {
     data object Pending : DebugEventStatus()

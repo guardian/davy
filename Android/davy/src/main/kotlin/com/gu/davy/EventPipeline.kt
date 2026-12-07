@@ -1,6 +1,9 @@
 package com.gu.davy
 
 import android.util.Log
+import com.gu.davy.payload.DavyJson
+import com.gu.davy.payload.EventRecord
+import com.gu.davy.payload.Session
 import java.io.Closeable
 import java.io.File
 import java.io.IOException

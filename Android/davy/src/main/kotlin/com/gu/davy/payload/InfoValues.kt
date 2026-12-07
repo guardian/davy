@@ -1,10 +1,11 @@
-package com.gu.davy
+package com.gu.davy.payload
 
 import android.util.Log
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.collections.iterator
 
 /**
  * Converts `info` values to the types sent as JSON: [String], [Long], [Double], or [Boolean].

@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
  * is low on memory or the device is overheating.
  *
  * The keys match the Swift client's, but the values come from Android and mean slightly different
- * things; see [capture]. Like [Session], values describe conditions, not the person using the app,
+ * things; see [capture]. Like [com.gu.davy.payload.Session], values describe conditions, not the person using the app,
  * and are rounded to whole numbers. Nothing here identifies a device across sessions.
  */
 internal class Diagnostics(context: Context) {

@@ -1,5 +1,8 @@
 package com.gu.davy
 
+import com.gu.davy.payload.DavyJson
+import com.gu.davy.payload.EventRecord
+import com.gu.davy.payload.Session
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,8 +45,15 @@ class SpecConformanceTest {
                 os = Session.OS,
                 osVersion = Session.osVersion("15"),
                 deviceModel = "Pixel 9",
-                locale = Session.locale(Locale.Builder().setLanguage("es").setRegion("419").build()),
-                info = mapOf("edition" to "uk", "tier" to "supporter", "beta" to true, "articles_read" to 17),
+                locale = Session.locale(
+                    Locale.Builder().setLanguage("es").setRegion("419").build()
+                ),
+                info = mapOf(
+                    "edition" to "uk",
+                    "tier" to "supporter",
+                    "beta" to true,
+                    "articles_read" to 17
+                ),
             ),
             Session(
                 id = UUID.randomUUID(),
@@ -165,7 +175,16 @@ class SpecConformanceTest {
 
     @Test
     fun requestsThatBreakTheSpecAreCaught() {
-        val session = Session(UUID.randomUUID(), "beta", "1.2.0", 45, Session.OS, "15.0.0", "Pixel 9", "en_GB")
+        val session = Session(
+            UUID.randomUUID(),
+            "beta",
+            "1.2.0",
+            45,
+            Session.OS,
+            "15.0.0",
+            "Pixel 9",
+            "en_GB"
+        )
         val event = EventRecord.from(Event.Error("payment_declined", mapOf("reason" to "card_expired")), System.currentTimeMillis())
         val batch = requests(session, listOf(event)).single()
         assertConforms(listOf(batch))

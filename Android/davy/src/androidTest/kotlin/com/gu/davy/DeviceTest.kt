@@ -3,6 +3,8 @@ package com.gu.davy
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gu.davy.payload.DavyJson
+import com.gu.davy.payload.Session
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
