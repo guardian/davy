@@ -1,4 +1,4 @@
-package com.gu.davy
+package com.gu.davy.network
 
 import java.io.IOException
 import java.net.URI

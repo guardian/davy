@@ -1,6 +1,17 @@
 package com.gu.davy
 
 import android.util.Log
+import com.gu.davy.network.DeliveryOutcome
+import com.gu.davy.network.EventTransport
+import com.gu.davy.network.RequestBuilder
+import com.gu.davy.network.RetryPolicy
+import com.gu.davy.network.deliver
+import com.gu.davy.payload.DavyJson
+import com.gu.davy.payload.EventRecord
+import com.gu.davy.payload.Session
+import com.gu.davy.platform.Diagnostics
+import com.gu.davy.storage.FileEventStore
+import com.gu.davy.storage.StoredEvent
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -102,7 +113,12 @@ internal class EventPipeline(
     /** Reads pending events from disk and starts sending any left over from a previous session. */
     fun start() {
         submit {
-            store = FileEventStore(File(storageDirectory, "events"))
+            store = FileEventStore(
+                File(
+                    storageDirectory,
+                    "events"
+                )
+            )
             loggedCount = store.count
             pruneExpiredEvents()
             discardEventsOverMaxPendingEvents()
@@ -300,7 +316,12 @@ internal class EventPipeline(
         try {
             sendingFileNames = delivery.stored.mapTo(mutableSetOf()) { it.fileName }
             network.execute {
-                val (outcome, request) = send(delivery)
+                val (outcome, request) = try {
+                    send(delivery)
+                } catch (throwable: Throwable) {
+                    Log.e(TAG, "Unexpected error sending events", throwable)
+                    DeliveryOutcome.Failed("Unexpected error: $throwable") to null
+                }
                 submit { finish(delivery, outcome, request) }
             }
         } catch (_: RejectedExecutionException) {

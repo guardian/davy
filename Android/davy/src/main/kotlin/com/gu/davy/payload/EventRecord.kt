@@ -1,5 +1,6 @@
-package com.gu.davy
+package com.gu.davy.payload
 
+import com.gu.davy.Event
 import java.util.UUID
 
 /** A logged [Event] as it is sent in a request. */

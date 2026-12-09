@@ -1,4 +1,4 @@
-package com.gu.davy
+package com.gu.davy.payload
 
 import android.util.Log
 import java.math.BigDecimal
@@ -21,11 +21,11 @@ import java.util.concurrent.atomic.AtomicLong
 internal object InfoValues {
     private const val TAG = "Davy"
 
-    fun normalize(info: Map<String, Any>): Map<String, Any> = buildMap {
+    fun normalize(info: Map<String, Any?>): Map<String, Any> = buildMap {
         for ((key, value) in info) {
             val normalized = normalize(value)
             if (normalized == null) {
-                Log.e(TAG, "Dropped info \"$key\": a ${value.javaClass.name} isn't a string, number, Boolean, or enum")
+                Log.e(TAG, "Dropped info \"$key\": ${value?.let { "a ${it.javaClass.name}" } ?: "null"} isn't a string, number, Boolean, or enum")
             } else {
                 put(key, normalized)
             }
@@ -33,7 +33,7 @@ internal object InfoValues {
     }
 
     /** [value] as a JSON type, or `null` if it isn't text, a number, a Boolean, or an enum. */
-    fun normalize(value: Any): Any? = when (value) {
+    fun normalize(value: Any?): Any? = when (value) {
         is String, is Boolean, is Long -> value
         is CharSequence, is Char -> value.toString()
         is Enum<*> -> value.name

@@ -1,4 +1,4 @@
-package com.gu.davy
+package com.gu.davy.payload
 
 import org.json.JSONArray
 import org.json.JSONException
@@ -93,7 +93,8 @@ internal object DavyJson {
     fun parseEvent(json: JSONObject): EventRecord = EventRecord(
         id = UUID.fromString(json.getString("id")),
         type = json.getString("type").let { type ->
-            EventRecord.Type.entries.firstOrNull { it.wireName == type } ?: throw IllegalArgumentException("Unknown event type $type")
+            EventRecord.Type.entries.firstOrNull { it.wireName == type }
+                ?: throw IllegalArgumentException("Unknown event type $type")
         },
         name = json.getString("name"),
         info = json.optJSONObject("info")?.let(::parseInfo),
@@ -164,7 +165,7 @@ internal object DavyJson {
 
     /**
      * [json], an object or array, indented with sorted keys for showing
-     * request bodies in [DavyDebugActivity]. `null` if it isn't valid JSON.
+     * request bodies in [com.gu.davy.DavyDebugActivity]. `null` if it isn't valid JSON.
      */
     fun prettyJson(json: String): String? {
         val tokener = JSONTokener(json)

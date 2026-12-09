@@ -1,5 +1,11 @@
 package com.gu.davy
 
+import com.gu.davy.network.DeliveryOutcome
+import com.gu.davy.network.HttpRequest
+import com.gu.davy.network.RequestBuilder
+import com.gu.davy.payload.DavyJson
+import com.gu.davy.payload.EventRecord
+import com.gu.davy.payload.Session
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,8 +48,15 @@ class SpecConformanceTest {
                 os = Session.OS,
                 osVersion = Session.osVersion("15"),
                 deviceModel = "Pixel 9",
-                locale = Session.locale(Locale.Builder().setLanguage("es").setRegion("419").build()),
-                info = mapOf("edition" to "uk", "tier" to "supporter", "beta" to true, "articles_read" to 17),
+                locale = Session.locale(
+                    Locale.Builder().setLanguage("es").setRegion("419").build()
+                ),
+                info = mapOf(
+                    "edition" to "uk",
+                    "tier" to "supporter",
+                    "beta" to true,
+                    "articles_read" to 17
+                ),
             ),
             Session(
                 id = UUID.randomUUID(),
@@ -165,7 +178,16 @@ class SpecConformanceTest {
 
     @Test
     fun requestsThatBreakTheSpecAreCaught() {
-        val session = Session(UUID.randomUUID(), "beta", "1.2.0", 45, Session.OS, "15.0.0", "Pixel 9", "en_GB")
+        val session = Session(
+            UUID.randomUUID(),
+            "beta",
+            "1.2.0",
+            45,
+            Session.OS,
+            "15.0.0",
+            "Pixel 9",
+            "en_GB"
+        )
         val event = EventRecord.from(Event.Error("payment_declined", mapOf("reason" to "card_expired")), System.currentTimeMillis())
         val batch = requests(session, listOf(event)).single()
         assertConforms(listOf(batch))
@@ -189,9 +211,21 @@ class SpecConformanceTest {
             "no events" to changingBody(batch) { it.put("events", org.json.JSONArray()) },
             "missing sent_at in body" to changingBody(batch) { it.remove("sent_at") },
             "sent_at without milliseconds" to changingBody(batch) { it.put("sent_at", "2026-11-09T11:39:00Z") },
-            "query string on batch endpoint" to HttpRequest("${batch.url}?key=123", batch.headers, batch.body),
-            "wrong User-Agent" to HttpRequest(batch.url, batch.headers + ("User-Agent" to "Dalvik/2.1.0"), batch.body),
-            "wrong Accept-Language" to HttpRequest(batch.url, batch.headers + ("Accept-Language" to "en-GB"), batch.body),
+            "query string on batch endpoint" to HttpRequest(
+                "${batch.url}?key=123",
+                batch.headers,
+                batch.body
+            ),
+            "wrong User-Agent" to HttpRequest(
+                batch.url,
+                batch.headers + ("User-Agent" to "Dalvik/2.1.0"),
+                batch.body
+            ),
+            "wrong Accept-Language" to HttpRequest(
+                batch.url,
+                batch.headers + ("Accept-Language" to "en-GB"),
+                batch.body
+            ),
         )
         val missed = breakages.filter { (_, request) -> spec.violations(request).isEmpty() }.keys
         assertTrue("Not caught: $missed", missed.isEmpty())

@@ -1,5 +1,10 @@
 package com.gu.davy
 
+import com.gu.davy.network.EventTransport
+import com.gu.davy.payload.DavyJson
+import com.gu.davy.payload.EventRecord
+import com.gu.davy.payload.Session
+import com.gu.davy.storage.FileEventStore
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -8,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.days
@@ -181,12 +187,14 @@ class DavyDebugTest {
         assertEquals(listOf(500, 200), requests.map { it.statusCode })
         assertEquals(2, requests.map { it.id }.toSet().size)
         assertEquals(transport.requests.map { it.body.decodeToString() }, requests.map { it.body })
-        for (request in requests) {
-            assertEquals(mapOf("Accept-Language" to "*", "User-Agent" to "Davy", "Content-Type" to "application/json", "Authorization" to "Bearer token"), request.headers)
-            assertEquals(listOf("checkout_started", "checkout_finished"), JSONObject(request.body).getJSONArray("events").objects().map { it.getString("name") })
-            assertEquals(pending.map { it.id }, request.eventIds)
-            assertTrue(request.durationMillis >= 0)
-            assertTrue(request.sentAtMillis in start..end)
+        for ((_, headers, body, eventIds, sentAtMillis, durationMillis) in requests) {
+            assertEquals(mapOf("Accept-Language" to "*", "User-Agent" to "Davy", "Content-Type" to "application/json", "Authorization" to "Bearer token"),
+                headers
+            )
+            assertEquals(listOf("checkout_started", "checkout_finished"), JSONObject(body).getJSONArray("events").objects().map { it.getString("name") })
+            assertEquals(pending.map { it.id }, eventIds)
+            assertTrue(durationMillis >= 0)
+            assertTrue(sentAtMillis in start..end)
         }
         assertTrue(requests[0].sentAtMillis <= requests[1].sentAtMillis)
     }
@@ -309,7 +317,7 @@ class DavyDebugTest {
     @Test
     fun exampleRequestJsonMatchesTheWirePayload() {
         val session = Session(
-            id = java.util.UUID.fromString("6F9619FF-8B86-D011-B42D-00C04FC964FF"),
+            id = UUID.fromString("6F9619FF-8B86-D011-B42D-00C04FC964FF"),
             environment = null,
             appVersion = "1.2.0",
             build = null,
@@ -319,7 +327,7 @@ class DavyDebugTest {
             locale = "en_GB",
         )
         val event = EventRecord(
-            id = java.util.UUID.fromString("9C5B94B1-35AD-49BB-B118-8E8FC24ABF80"),
+            id = UUID.fromString("9C5B94B1-35AD-49BB-B118-8E8FC24ABF80"),
             type = EventRecord.Type.ERROR,
             name = "payment_declined",
             info = mapOf("reason" to "card/expired", "attempt" to "2"),

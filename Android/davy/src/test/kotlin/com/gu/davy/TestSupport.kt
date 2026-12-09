@@ -1,9 +1,20 @@
 package com.gu.davy
 
+import com.gu.davy.network.EventTransport
+import com.gu.davy.network.HttpRequest
+import com.gu.davy.network.HttpResponse
+import com.gu.davy.network.RequestBuilder
+import com.gu.davy.network.RetryPolicy
+import com.gu.davy.payload.InfoValues
+import com.gu.davy.payload.Session
+import com.gu.davy.platform.Diagnostics
+import com.gu.davy.platform.LifecycleSource
+import com.gu.davy.platform.LifecycleTracker
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -152,7 +163,7 @@ internal fun runSuspending(block: suspend () -> Unit) {
     failure?.let { throw it }
 }
 
-internal val testDestination = RequestBuilder(DavyConfiguration(java.net.URI("https://example.com/events"))).destination
+internal val testDestination = RequestBuilder(DavyConfiguration(URI("https://example.com/events"))).destination
 
 internal fun Davy.flushAndWaitBlocking() = runSuspending { flushAndWait() }
 
@@ -177,7 +188,9 @@ internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).map(::ge
 internal fun JSONObject.strings(): Map<String, String> = keys().asSequence().associateWith(::getString)
 
 /** An `info` object's values as [String], [Long], [Double], or [Boolean]. */
-internal fun JSONObject.infoValues(): Map<String, Any> = keys().asSequence().associateWith { checkNotNull(InfoValues.normalize(get(it))) }
+internal fun JSONObject.infoValues(): Map<String, Any> = keys().asSequence().associateWith {
+    checkNotNull(InfoValues.normalize(get(it)))
+}
 
 /** `info` without the diagnostics added to errors. */
 internal fun JSONObject.loggedInfo(): Map<String, Any>? =
