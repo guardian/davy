@@ -316,7 +316,12 @@ internal class EventPipeline(
         try {
             sendingFileNames = delivery.stored.mapTo(mutableSetOf()) { it.fileName }
             network.execute {
-                val (outcome, request) = send(delivery)
+                val (outcome, request) = try {
+                    send(delivery)
+                } catch (throwable: Throwable) {
+                    Log.e(TAG, "Unexpected error sending events", throwable)
+                    DeliveryOutcome.Failed("Unexpected error: $throwable") to null
+                }
                 submit { finish(delivery, outcome, request) }
             }
         } catch (_: RejectedExecutionException) {
