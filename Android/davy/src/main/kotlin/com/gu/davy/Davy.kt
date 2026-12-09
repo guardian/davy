@@ -1,6 +1,5 @@
 package com.gu.davy
 
-import android.app.Application
 import android.content.Context
 import android.util.Log
 import com.gu.davy.network.EventTransport
@@ -9,9 +8,9 @@ import com.gu.davy.network.RetryPolicy
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.InfoValues
 import com.gu.davy.payload.Session
-import com.gu.davy.platform.ActivityLifecycleSource
 import com.gu.davy.platform.Diagnostics
 import com.gu.davy.platform.LifecycleSource
+import com.gu.davy.platform.ProcessLifecycleSource
 import java.io.Closeable
 import java.io.File
 import java.util.UUID
@@ -64,7 +63,7 @@ public class Davy internal constructor(
         transport = OkHttpTransport(configuration.allowsInsecureHttp),
         retryPolicy = RetryPolicy(),
         captureDiagnostics = Diagnostics(context.applicationContext)::capture,
-        lifecycle = (context.applicationContext as? Application)?.let(::ActivityLifecycleSource),
+        lifecycle = ProcessLifecycleSource(),
     ) {
         if (!OkHttpTransport.allows(configuration.endpoint, configuration.allowsInsecureHttp)) {
             Log.e(TAG, "Davy's endpoint ${configuration.endpoint} isn't HTTPS, so events will be stored but never sent. Use an https URL, or set allowsInsecureHttp during development.")
