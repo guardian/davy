@@ -326,8 +326,7 @@ class DavyTest {
             val lifecycle = FakeLifecycle()
             val telemetry = makeDavy(directory(), transport, logsAppLifecycleEvents = logsAppLifecycleEvents, lifecycle = lifecycle).tracked()
 
-            // Like launching, the app reaching the foreground before it ever leaves it isn't logged.
-            lifecycle.moveToForeground()
+            lifecycle.moveToForeground() // The app's first time in the foreground is the launch, which isn't logged
             telemetry.log(Event.Breadcrumb("checkout_started"))
             lifecycle.moveToBackground()
             // The debounce interval is long, so only backgrounding sends these.
