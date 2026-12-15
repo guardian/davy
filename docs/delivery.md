@@ -2,7 +2,7 @@
 
 Queued events are tied to the exact endpoint URL they were logged for. If you reuse the storage directory with a different endpoint, Davy discards events for the old URL rather than sending them to the new one. Pending events written by older versions without an endpoint binding are also discarded. Redirects are treated as failed delivery attempts, so configure the final URL directly.
 
-Delivery works the same way on every platform.
+Delivery works the same way on every platform, except that Android can also send pending events after the app has closed.
 
 ## When events are sent
 
@@ -10,6 +10,7 @@ Delivery works the same way on every platform.
 - When `debounceInterval` passes without a new event (default 10 seconds).
 - When the app moves to the background. What counts as the background differs by platform: see [iOS and macOS](setup-apple.md#how-it-behaves-on-apple-platforms) and [Android](setup-android.md#how-it-behaves-on-android).
 - On launch, for any events left over from a previous session.
+- On Android, once the device is online, if events were still pending when the app moved to the background or a send failed, even if the app has closed since. See [Android](setup-android.md#how-it-behaves-on-android).
 - When `flush()` or `flushAndWait()` is called.
 
 None of these send anything unless the instance is in full mode; see [Turning Davy off](#turning-davy-off).

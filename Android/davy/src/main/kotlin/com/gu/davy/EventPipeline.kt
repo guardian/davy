@@ -9,6 +9,7 @@ import com.gu.davy.network.deliver
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session
+import com.gu.davy.platform.BackgroundSend
 import com.gu.davy.platform.Diagnostics
 import com.gu.davy.storage.FileEventStore
 import com.gu.davy.storage.StoredEvent
@@ -38,6 +39,8 @@ import kotlin.math.ceil
  * - A `Retry-After` pause stops all requests until it ends, even when flushing, and is persisted so
  *   a relaunch doesn't skip it.
  * - Rejected events are discarded so they don't block the queue.
+ * - While events are pending after backgrounding, a failure, or a pause, a [BackgroundSend] is
+ *   scheduled for when sending could resume, so they're sent even if the process stops first.
  */
 internal class EventPipeline(
     private var session: Session,
@@ -45,6 +48,7 @@ internal class EventPipeline(
     private val storageDirectory: File,
     private val transport: EventTransport,
     private val retryPolicy: RetryPolicy,
+    private val backgroundSend: BackgroundSend? = null,
 ) {
     /** Pending events to send in one request, all from the same session. */
     private class Delivery(val stored: List<StoredEvent>, val session: Session, val events: List<EventRecord>)
@@ -76,6 +80,9 @@ internal class EventPipeline(
 
     /** When a server-requested pause ends, in milliseconds since 1970. */
     private var pausedUntil: Long? = null
+
+    /** Whether a background send may be scheduled, including one left by an earlier launch. */
+    private var mayHaveBackgroundSend = true
 
     /** Whether events are stored and sent. */
     private var mode = configuration.initialMode
@@ -124,7 +131,7 @@ internal class EventPipeline(
             discardEventsOverMaxPendingEvents()
             restorePause()
             recordLeftoverEventsAsLogged()
-            if (store.count > 0) requestSend(force = false)
+            if (store.count > 0) requestSend(force = false) else cancelBackgroundSend()
         }
     }
 
@@ -154,6 +161,14 @@ internal class EventPipeline(
     }
 
     /**
+     * Schedules a [BackgroundSend] if events are pending, so they're sent even if the process stops
+     * before the current attempt finishes. Called when the app moves to the background.
+     */
+    fun scheduleBackgroundSend() {
+        submit { scheduleBackgroundSend(delayMillis = 0) }
+    }
+
+    /**
      * Changes whether events are stored and sent, first deleting every stored event and the debug
      * history if [deletingEvents] is set.
      */
@@ -171,11 +186,13 @@ internal class EventPipeline(
                     Log.i(TAG, "Sending stopped; events will be stored but not sent")
                     debounce?.cancel(false)
                     debounce = null
+                    cancelBackgroundSend()
                 }
                 DavyConfiguration.Mode.OFF -> {
                     Log.i(TAG, "Stopped; events will be neither stored nor sent")
                     debounce?.cancel(false)
                     debounce = null
+                    cancelBackgroundSend()
                 }
             }
         }
@@ -404,6 +421,8 @@ internal class EventPipeline(
             schedulePauseEnd()
         } else if (failed) {
             scheduleRetry()
+        } else if (store.count == 0) {
+            cancelBackgroundSend()
         }
         completeFlushes()
     }
@@ -475,6 +494,7 @@ internal class EventPipeline(
             retry = null
             requestSend(force = false)
         }
+        scheduleBackgroundSend(delay.inWholeMilliseconds)
     }
 
     /** Pauses sending for a server's `Retry-After` value, unless a longer pause is already set. */
@@ -518,6 +538,25 @@ internal class EventPipeline(
             pauseFile.delete()
             requestSend(force = false)
         }
+        scheduleBackgroundSend(delayMillis = 0)
+    }
+
+    /**
+     * Schedules a [BackgroundSend] for after [delayMillis] and any server-requested pause, unless
+     * nothing is pending or sending is stopped.
+     */
+    private fun scheduleBackgroundSend(delayMillis: Long) {
+        val backgroundSend = backgroundSend ?: return
+        if (mode != DavyConfiguration.Mode.FULL || store.count == 0) return
+        val pause = pausedUntil?.let { it - now() } ?: 0
+        backgroundSend.schedule(maxOf(delayMillis, pause))
+        mayHaveBackgroundSend = true
+    }
+
+    private fun cancelBackgroundSend() {
+        if (!mayHaveBackgroundSend) return
+        backgroundSend?.cancel()
+        mayHaveBackgroundSend = false
     }
 
     private fun pruneExpiredEvents() {
