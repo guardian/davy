@@ -58,6 +58,7 @@ internal class EventPipeline(
     private val batchSize = configuration.batchSize.coerceAtLeast(1)
     private val requestBuilder = RequestBuilder(configuration)
     private val pauseFile = File(storageDirectory, "paused-until-${requestBuilder.destination}")
+    private val failuresFile = File(storageDirectory, "failures-${requestBuilder.destination}")
 
     /** Runs every change to the state below, one at a time. */
     private val executor = ScheduledThreadPoolExecutor(1) { Thread(it, "Davy").apply { isDaemon = true } }.apply {
@@ -130,6 +131,7 @@ internal class EventPipeline(
             pruneExpiredEvents()
             discardEventsOverMaxPendingEvents()
             restorePause()
+            restoreConsecutiveFailures()
             recordLeftoverEventsAsLogged()
             if (store.count > 0) requestSend(force = false) else cancelBackgroundSend()
         }
@@ -390,7 +392,7 @@ internal class EventPipeline(
             DeliveryOutcome.Delivered -> {
                 store.remove(delivery.stored)
                 recordSent(delivery, DavyDebugSnapshot.SentEvent.Outcome.Delivered)
-                consecutiveFailures = 0
+                setConsecutiveFailures(0)
                 sendNext()
             }
             is DeliveryOutcome.Rejected -> {
@@ -487,14 +489,46 @@ internal class EventPipeline(
     }
 
     private fun scheduleRetry() {
-        consecutiveFailures += 1
-        val delay = retryPolicy.delay(consecutiveFailures)
+        setConsecutiveFailures(consecutiveFailures + 1)
+        val backoffDuration = retryPolicy.backoffDuration(consecutiveFailures)
         retry?.cancel(false)
-        retry = schedule(delay.inWholeMilliseconds) {
+        retry = schedule(backoffDuration.inWholeMilliseconds) {
             retry = null
             requestSend(force = false)
         }
-        scheduleBackgroundSend(delay.inWholeMilliseconds)
+        scheduleBackgroundSend(backoffDuration.inWholeMilliseconds)
+    }
+
+    /**
+     * Updates the number of failures in a row, which sets the backoff, and stores it so a relaunch,
+     * such as one started by a [BackgroundSend], continues the backoff rather than restarting it.
+     */
+    private fun setConsecutiveFailures(count: Int) {
+        // Already saved usually due to successful send, so skip the disk
+        if (count == consecutiveFailures) return
+        consecutiveFailures = count
+
+        try {
+            if (count == 0) {
+                failuresFile.delete()
+            } else {
+                val temporary = File(storageDirectory, "${failuresFile.name}.tmp")
+                temporary.writeText(count.toString())
+                if (!temporary.renameTo(failuresFile)) throw IOException("Failed to move $temporary into place")
+            }
+        } catch (exception: IOException) {
+            Log.e(TAG, "Failed to store the failure count", exception)
+        }
+    }
+
+    /** Continues the backoff from a previous launch. */
+    private fun restoreConsecutiveFailures() {
+        val stored = try {
+            failuresFile.readText().trim().toIntOrNull()
+        } catch (_: IOException) {
+            null
+        }
+        consecutiveFailures = stored?.coerceAtLeast(0) ?: 0
     }
 
     /** Pauses sending for a server's `Retry-After` value, unless a longer pause is already set. */

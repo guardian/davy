@@ -155,6 +155,7 @@ internal fun makeDavy(
     initialMode: DavyConfiguration.Mode = DavyConfiguration.Mode.FULL,
     lifecycle: LifecycleSource? = null,
     backgroundSend: BackgroundSend? = null,
+    retryPolicy: RetryPolicy = RetryPolicy(initialDelay = 60.seconds, maxDelay = 60.seconds),
     session: Session = testSession(environment, info),
 ): Davy = Davy(
     configuration = DavyConfiguration(
@@ -175,7 +176,7 @@ internal fun makeDavy(
     session = session,
     storageDirectory = directory,
     transport = transport,
-    retryPolicy = RetryPolicy(initialDelay = 60.seconds, maxDelay = 60.seconds),
+    retryPolicy = retryPolicy,
     captureDiagnostics = { testDiagnostics },
     lifecycle = lifecycle,
     backgroundSend = backgroundSend,

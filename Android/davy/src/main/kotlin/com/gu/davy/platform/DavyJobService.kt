@@ -8,9 +8,10 @@ import com.gu.davy.Davy
 /**
  * Sends pending events when Android runs a job scheduled by [JobSchedulerBackgroundSend].
  *
- * Android may start the app's process to run it, which runs `Application.onCreate` but no
- * activities, so it uses the instance the app creates there. Without one, the events wait until an
- * instance is created, usually on the next launch.
+ * For this to work, the app must create [Davy] in `Application.onCreate`. Android often runs the
+ * job after the app has closed, by starting its process in the background, which runs
+ * `Application.onCreate` with no activities. If no instance exists then, the job does nothing and
+ * the events are sent the next time the app creates one.
  */
 internal class DavyJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {

@@ -1,5 +1,6 @@
 package com.gu.davy
 
+import com.gu.davy.network.RetryPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,6 +9,8 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 /** Android only: sending pending events with a JobScheduler job, even after the app has closed. */
 class BackgroundSendTest {
@@ -17,6 +20,9 @@ class BackgroundSendTest {
     private fun directory(): File = temporaryDirectory().also { directories += it }
 
     private fun Davy.tracked(): Davy = also { instances += it }
+
+    /** No jitter, so delays are exact: 1, 2, 4, then 8 seconds for failures in a row. */
+    private val exactRetryPolicy = RetryPolicy(initialDelay = 1.seconds, maxDelay = 1.hours, jitter = 0.0)
 
     @After
     fun tearDown() {
@@ -112,6 +118,43 @@ class BackgroundSendTest {
         telemetry.flushAndWaitBlocking()
 
         assertTrue("${backgroundSend.scheduledDelays}", backgroundSend.scheduledDelays.isEmpty())
+    }
+
+    @Test
+    fun retryBackoffSurvivesRelaunch() {
+        val directory = directory()
+        val transport = MockTransport().apply { setFailing(true) }
+        val first = makeDavy(directory, transport, retryPolicy = exactRetryPolicy)
+        first.log(Event.Breadcrumb("checkout_started"))
+        repeat(3) { first.flushAndWaitBlocking() }
+        first.close()
+
+        val backgroundSend = FakeBackgroundSend()
+        makeDavy(directory, transport, retryPolicy = exactRetryPolicy, backgroundSend = backgroundSend).tracked()
+
+        // The fourth failure in a row, rather than the first.
+        assertTrue(waitUntil { backgroundSend.scheduledDelays.isNotEmpty() })
+        assertEquals(8_000L, backgroundSend.scheduledDelays.first())
+    }
+
+    @Test
+    fun aSuccessfulSendResetsTheStoredBackoff() {
+        val directory = directory()
+        val transport = MockTransport().apply { setFailing(true) }
+        val first = makeDavy(directory, transport, retryPolicy = exactRetryPolicy)
+        first.log(Event.Breadcrumb("checkout_started"))
+        repeat(3) { first.flushAndWaitBlocking() }
+        transport.setFailing(false)
+        first.flushAndWaitBlocking()
+        first.close()
+
+        transport.setFailing(true)
+        val backgroundSend = FakeBackgroundSend()
+        val relaunched = makeDavy(directory, transport, retryPolicy = exactRetryPolicy, backgroundSend = backgroundSend).tracked()
+        relaunched.log(Event.Breadcrumb("checkout_finished"))
+        relaunched.flushAndWaitBlocking()
+
+        assertEquals(1_000L, backgroundSend.scheduledDelays.first())
     }
 
     @Test

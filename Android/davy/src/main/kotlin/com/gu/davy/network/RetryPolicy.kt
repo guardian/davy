@@ -29,7 +29,7 @@ internal data class RetryPolicy(
      * Exponential backoff: `initialDelay * 2^(failures - 1)`, capped at [maxDelay], then shortened
      * by a random amount of up to [jitter] of the delay.
      */
-    fun delay(afterFailures: Int): Duration {
+    fun backoffDuration(afterFailures: Int): Duration {
         val exponent = (afterFailures - 1).coerceIn(0, 16)
         val delay = minOf(initialDelay * (1 shl exponent), maxDelay)
         return delay * (1 - jitter * Random.nextDouble())

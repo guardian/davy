@@ -71,6 +71,6 @@ Events are discarded without being delivered when:
 | 400, 413, 414, 422, or 431 | Events are discarded, since the server will never accept them, so they don't block the queue |
 | Anything else, or a network error | Events are kept. Sending stops; retries use exponential backoff with jitter (up to 5 seconds, doubling to at most 5 minutes) |
 
-`Retry-After` can be a number of seconds or an HTTP date, which is measured from the response's `Date` header if present, so a wrong device clock doesn't matter. Pauses are at least 1 second and at most 24 hours, lengthened by up to 10% at random so devices don't all return at once. `flush()`, `flushAndWait()`, and backgrounding skip backoff after errors, but never a `Retry-After` pause.
+`Retry-After` can be a number of seconds or an HTTP date, which is measured from the response's `Date` header if present, so a wrong device clock doesn't matter. Pauses are at least 1 second and at most 24 hours, lengthened by up to 10% at random so devices don't all return at once. `flush()`, `flushAndWait()`, and backgrounding skip backoff after errors, but never a `Retry-After` pause. On Android, the backoff also continues after a relaunch, such as when Android starts the app to send pending events in the background, until a send succeeds.
 
 401, 403, and 404 are retried rather than discarded, since they usually mean the endpoint is misconfigured. A 429 or 503 without a valid `Retry-After` is retried with backoff.
