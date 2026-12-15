@@ -115,13 +115,12 @@ class BackgroundSendTest {
     }
 
     @Test
-    fun theJobFindsTheOpenInstanceForItsStorageDirectory() {
-        val directory = directory()
-        val telemetry = makeDavy(directory, MockTransport())
-        assertSame(telemetry, Davy.liveInstance(directory.absolutePath))
+    fun theJobFindsTheOpenInstance() {
+        val telemetry = makeDavy(directory(), MockTransport())
+        assertSame(telemetry, Davy.liveInstance())
 
         telemetry.close()
 
-        assertNull(Davy.liveInstance(directory.absolutePath))
+        assertNull(Davy.liveInstance())
     }
 }

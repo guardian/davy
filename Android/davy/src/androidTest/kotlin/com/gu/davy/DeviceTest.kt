@@ -69,14 +69,11 @@ class DeviceTest {
 
     @Test
     fun backgroundSendsAreScheduledWithJobScheduler() {
-        val directory = File(context.cacheDir, "davy-background-send")
-        val backgroundSend = JobSchedulerBackgroundSend(context, directory)
+        val backgroundSend = JobSchedulerBackgroundSend(context)
         val scheduler = context.getSystemService(JobScheduler::class.java).let {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) it.forNamespace(JobSchedulerBackgroundSend.NAMESPACE) else it
         }
-        fun pendingJobs() = scheduler.allPendingJobs.filter {
-            it.extras.getString(DavyJobService.EXTRA_STORAGE_DIRECTORY) == directory.absolutePath
-        }
+        fun pendingJobs() = scheduler.allPendingJobs.filter { it.id == JobSchedulerBackgroundSend.JOB_ID }
 
         // Long enough that it doesn't run during the test.
         backgroundSend.schedule(delayMillis = 3_600_000)

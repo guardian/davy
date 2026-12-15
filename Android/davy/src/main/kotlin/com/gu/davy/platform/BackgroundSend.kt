@@ -5,9 +5,7 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
-import android.os.PersistableBundle
 import android.util.Log
-import java.io.File
 
 /** Asks Android to send pending events later, even if the app's process has stopped by then. */
 internal interface BackgroundSend {
@@ -19,16 +17,12 @@ internal interface BackgroundSend {
 }
 
 /**
- * Schedules a [DavyJobService] job for the instance using [storageDirectory]. Android runs it once
- * the device is online, starting the app's process if needed, and drops it if the device restarts.
+ * Schedules a [DavyJobService] job. Android runs it once the device is online, starting the app's
+ * process if needed, and drops it if the device restarts.
  */
-internal class JobSchedulerBackgroundSend(context: Context, storageDirectory: File) : BackgroundSend {
-    private val context = context.applicationContext
-    private val storagePath = storageDirectory.absolutePath
+internal class JobSchedulerBackgroundSend(context: Context) : BackgroundSend {
 
-    // One job per storage directory. On Android 14 and later, Davy's jobs have their own namespace,
-    // so they can't replace the app's jobs with the same ID.
-    private val jobId = "davy:$storagePath".hashCode()
+    private val context = context.applicationContext
 
     private val scheduler: JobScheduler? by lazy {
         val scheduler = this.context.getSystemService(JobScheduler::class.java)
@@ -40,10 +34,9 @@ internal class JobSchedulerBackgroundSend(context: Context, storageDirectory: Fi
     }
 
     override fun schedule(delayMillis: Long) {
-        val job = JobInfo.Builder(jobId, ComponentName(context, DavyJobService::class.java))
+        val job = JobInfo.Builder(JOB_ID, ComponentName(context, DavyJobService::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setMinimumLatency(delayMillis.coerceAtLeast(0))
-            .setExtras(PersistableBundle().apply { putString(DavyJobService.EXTRA_STORAGE_DIRECTORY, storagePath) })
             .build()
         try {
             scheduler?.schedule(job)
@@ -54,7 +47,7 @@ internal class JobSchedulerBackgroundSend(context: Context, storageDirectory: Fi
 
     override fun cancel() {
         try {
-            scheduler?.cancel(jobId)
+            scheduler?.cancel(JOB_ID)
         } catch (exception: RuntimeException) {
             Log.e(TAG, "Failed to cancel sending pending events in the background", exception)
         }
@@ -62,8 +55,7 @@ internal class JobSchedulerBackgroundSend(context: Context, storageDirectory: Fi
 
     companion object {
         private const val TAG = "Davy"
-
-        /** Davy's own job namespace on Android 14 and later. */
         const val NAMESPACE = "com.gu.davy"
+        val JOB_ID = NAMESPACE.hashCode()
     }
 }

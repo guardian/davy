@@ -14,7 +14,7 @@ import com.gu.davy.Davy
  */
 internal class DavyJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        val davy = params.extras.getString(EXTRA_STORAGE_DIRECTORY)?.let(Davy::liveInstance)
+        val davy = Davy.liveInstance()
         if (davy == null) {
             Log.e(TAG, "No Davy instance to send pending events; they'll be sent once one is created")
             return false
@@ -23,11 +23,10 @@ internal class DavyJobService : JobService() {
         return true
     }
 
-    // Davy schedules a new job itself if events are still pending.
+    // Davy schedules a new job itself if events are still pending
     override fun onStopJob(params: JobParameters): Boolean = false
 
-    companion object {
-        const val EXTRA_STORAGE_DIRECTORY = "com.gu.davy.STORAGE_DIRECTORY"
-        private const val TAG = "Davy"
+    private companion object {
+        const val TAG = "Davy"
     }
 }
