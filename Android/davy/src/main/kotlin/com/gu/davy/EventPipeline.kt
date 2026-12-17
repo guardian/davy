@@ -318,9 +318,10 @@ internal class EventPipeline(
             network.execute {
                 val (outcome, request) = try {
                     send(delivery)
-                } catch (throwable: Throwable) {
-                    Log.e(TAG, "Unexpected error sending events", throwable)
-                    DeliveryOutcome.Failed("Unexpected error: $throwable") to null
+                } catch (@Suppress("TooGenericExceptionCaught") exception: Exception) {
+                    // Last-resort safety net: anything thrown here would crash the host app
+                    Log.e(TAG, "Unexpected error sending events", exception)
+                    DeliveryOutcome.Failed("Unexpected error: $exception") to null
                 }
                 submit { finish(delivery, outcome, request) }
             }
