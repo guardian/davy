@@ -26,13 +26,15 @@ internal data class RetryPolicy(
     val retryAfterJitter: Double = 0.1,
 ) {
     /**
-     * Exponential backoff: `initialDelay * 2^(failures - 1)`, capped at [maxDelay], then shortened
-     * by a random amount of up to [jitter] of the delay.
+     * Exponential backoff: starts at [initialDelay] and doubles with each failure in a row, up to
+     * [maxDelay], then is shortened by a random amount of up to [jitter], so devices that failed
+     * together don't all retry at once.
      */
     fun backoffDuration(afterFailures: Int): Duration {
-        val exponent = (afterFailures - 1).coerceIn(0, 16)
-        val delay = minOf(initialDelay * (1 shl exponent), maxDelay)
-        return delay * (1 - jitter * Random.nextDouble())
+        var delay = minOf(initialDelay, maxDelay)
+        repeat(afterFailures - 1) { delay = minOf(delay * 2, maxDelay) }
+        val randomFraction = 1 - jitter * Random.nextDouble()
+        return delay * randomFraction
     }
 
     /**

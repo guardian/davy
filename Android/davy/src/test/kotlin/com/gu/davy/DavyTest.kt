@@ -3,6 +3,7 @@ package com.gu.davy
 import com.gu.davy.network.RequestBuilder
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
+import com.gu.davy.payload.PendingEvent
 import com.gu.davy.platform.Diagnostics
 import com.gu.davy.storage.FileEventStore
 import org.json.JSONObject
@@ -379,7 +380,7 @@ class DavyTest {
         val session = testSession()
         val now = System.currentTimeMillis()
         for ((name, loggedAt) in listOf("expired" to now - 31.days.inWholeMilliseconds, "recent" to now - 29.days.inWholeMilliseconds)) {
-            val pending = DavyJson.pendingEvent(session, EventRecord.from(Event.Breadcrumb(name), loggedAt), testDestination)
+            val pending = DavyJson.pendingEvent(PendingEvent(session, EventRecord.from(Event.Breadcrumb(name), loggedAt), testDestination))
             store.append(pending.toByteArray(), loggedAt)
         }
 
@@ -399,8 +400,8 @@ class DavyTest {
         val session = testSession()
         val loggedAt = System.currentTimeMillis() - 60_000
         val oldDestination = RequestBuilder(DavyConfiguration(URI("https://example.com/old"))).destination
-        val old = DavyJson.pendingEvent(session, EventRecord.from(Event.Breadcrumb("old"), loggedAt), oldDestination)
-        val legacy = JSONObject(DavyJson.pendingEvent(session, EventRecord.from(Event.Breadcrumb("legacy"), loggedAt), oldDestination))
+        val old = DavyJson.pendingEvent(PendingEvent(session, EventRecord.from(Event.Breadcrumb("old"), loggedAt), oldDestination))
+        val legacy = JSONObject(DavyJson.pendingEvent(PendingEvent(session, EventRecord.from(Event.Breadcrumb("legacy"), loggedAt), oldDestination)))
             .apply { remove("destination") }.toString()
         store.append(old.toByteArray(), loggedAt)
         store.append(legacy.toByteArray(), loggedAt)
