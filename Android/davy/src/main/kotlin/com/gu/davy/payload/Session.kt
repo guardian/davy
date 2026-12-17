@@ -1,4 +1,4 @@
-package com.gu.davy
+package com.gu.davy.payload
 
 import android.content.Context
 import android.content.pm.PackageInfo
@@ -30,7 +30,7 @@ internal data class Session(
     val deviceModel: String?,
     /** The device's language and region, for example `en_GB`. */
     val locale: String?,
-    /** [DavyConfiguration.info] and any entries added with [Davy.addSessionInfo], omitted when empty. */
+    /** [com.gu.davy.DavyConfiguration.info] and any entries added with [com.gu.davy.Davy.addSessionInfo], omitted when empty. */
     val info: Map<String, Any>? = null,
 ) {
     /**

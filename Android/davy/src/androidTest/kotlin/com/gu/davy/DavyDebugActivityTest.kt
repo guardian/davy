@@ -8,6 +8,9 @@ import android.widget.ListView
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gu.davy.DavyDebugActivity
+import com.gu.davy.debug.DebugEventFilter
+import com.gu.davy.payload.DavyJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
