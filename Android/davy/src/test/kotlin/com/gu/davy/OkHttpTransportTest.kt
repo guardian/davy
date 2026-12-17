@@ -86,7 +86,16 @@ class OkHttpTransportTest {
     @Test
     fun sendsTheMethodHeadersAndBodyAndReadsTheResponse() {
         val server = server("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 120\r\nContent-Length: 4\r\nConnection: close\r\n\r\nslow")
-        val session = Session(UUID.randomUUID(), null, null, null, Session.OS, "15.0.0", null, null)
+        val session = Session(
+            id = UUID.randomUUID(),
+            environment = null,
+            appVersion = null,
+            build = null,
+            os = Session.OS,
+            osVersion = "15.0.0",
+            deviceModel = null,
+            locale = null,
+        )
         val event = EventRecord.from(Event.Breadcrumb("checkout_started"), timestampMillis = 1_700_000_000_000)
         val request = RequestBuilder(
             DavyConfiguration(

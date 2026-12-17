@@ -97,7 +97,16 @@ class SpecConformanceTest {
 
     @Test
     fun aWholeSecondIsStillSentWithMilliseconds() {
-        val session = Session(UUID.randomUUID(), null, null, null, Session.OS, "15.0.0", null, null)
+        val session = Session(
+            id = UUID.randomUUID(),
+            environment = null,
+            appVersion = null,
+            build = null,
+            os = Session.OS,
+            osVersion = "15.0.0",
+            deviceModel = null,
+            locale = null,
+        )
         val event = EventRecord.from(Event.Breadcrumb("checkout_started"), timestampMillis = 1_700_000_000_000)
         assertConforms(requests(session, listOf(event)))
     }
@@ -139,7 +148,16 @@ class SpecConformanceTest {
     fun sendTimesUseTheEventTimestampFormatWithoutReplacingEventTimes() {
         val timestamp = "2023-11-14T22:13:20.000Z"
         val event = EventRecord.from(Event.Breadcrumb("checkout_started"), timestampMillis = DavyJson.parseTimestamp(timestamp))
-        val session = Session(UUID.randomUUID(), null, null, null, Session.OS, "15.0.0", null, null)
+        val session = Session(
+            id = UUID.randomUUID(),
+            environment = null,
+            appVersion = null,
+            build = null,
+            os = Session.OS,
+            osVersion = "15.0.0",
+            deviceModel = null,
+            locale = null,
+        )
 
         val builder = RequestBuilder(DavyConfiguration(endpoint))
         for (sentAt in listOf("2023-11-14T22:13:25.000Z", "2023-11-14T22:13:25.007Z")) {
@@ -179,14 +197,14 @@ class SpecConformanceTest {
     @Test
     fun requestsThatBreakTheSpecAreCaught() {
         val session = Session(
-            UUID.randomUUID(),
-            "beta",
-            "1.2.0",
-            45,
-            Session.OS,
-            "15.0.0",
-            "Pixel 9",
-            "en_GB"
+            id = UUID.randomUUID(),
+            environment = "beta",
+            appVersion = "1.2.0",
+            build = 45,
+            os = Session.OS,
+            osVersion = "15.0.0",
+            deviceModel = "Pixel 9",
+            locale = "en_GB",
         )
         val event = EventRecord.from(Event.Error("payment_declined", mapOf("reason" to "card_expired")), System.currentTimeMillis())
         val batch = requests(session, listOf(event)).single()
