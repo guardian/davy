@@ -50,23 +50,25 @@ internal object DavyJson {
     }
 
     /**
-     * An event as stored on disk, with the session it was logged in, so events left over from a
+     * [pending] as stored on disk, with the session it was logged in, so events left over from a
      * previous launch are still sent with their original session and only to their original destination.
      */
-    fun pendingEvent(session: Session, event: EventRecord, destination: String): String = buildString {
+    fun pendingEvent(pending: PendingEvent): String = buildString {
         append("{\"session\":")
-        appendSession(session)
+        appendSession(pending.session)
         append(",\"event\":")
-        appendEvent(event)
-        append(",\"destination\":")
-        appendString(destination)
+        appendEvent(pending.event)
+        if (pending.destination != null) {
+            append(",\"destination\":")
+            appendString(pending.destination)
+        }
         append('}')
     }
 
     /** Reads a [pendingEvent], or returns `null` if [json] isn't one. */
-    fun parsePendingEvent(json: String): Triple<Session, EventRecord, String?>? = try {
+    fun parsePendingEvent(json: String): PendingEvent? = try {
         val pending = JSONObject(json)
-        Triple(parseSession(pending.getJSONObject("session")), parseEvent(pending.getJSONObject("event")), pending.stringOrNull("destination"))
+        PendingEvent(parseSession(pending.getJSONObject("session")), parseEvent(pending.getJSONObject("event")), pending.stringOrNull("destination"))
     } catch (_: JSONException) {
         null
     } catch (_: IllegalArgumentException) {

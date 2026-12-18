@@ -113,8 +113,7 @@ public class Davy internal constructor(
                     now()
                 )
             )
-            pipeline.flush()
-            pipeline.scheduleBackgroundSend()
+            pipeline.onAppBackgrounded()
         },
     )
 
