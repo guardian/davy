@@ -104,6 +104,7 @@ kotlin {
 
 dependencies {
     implementation(libs.okhttp)
+    implementation(libs.androidx.lifecycle.process)
     testImplementation(libs.junit)
     // Android's org.json is a stub in local unit tests, so use the real one.
     testImplementation(libs.json)
