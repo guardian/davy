@@ -10,6 +10,7 @@ import com.gu.davy.network.RequestBuilder
 import com.gu.davy.network.RetryPolicy
 import com.gu.davy.payload.InfoValues
 import com.gu.davy.payload.Session
+import com.gu.davy.platform.BackgroundSend
 import com.gu.davy.platform.Diagnostics
 import com.gu.davy.platform.LifecycleSource
 import com.gu.davy.platform.ProcessLifecycleSource
@@ -92,6 +93,27 @@ internal class FakeLifecycle : LifecycleSource, LifecycleOwner {
     }
 }
 
+/** Records the delays background sends are scheduled with, and whether one is scheduled now. */
+internal class FakeBackgroundSend : BackgroundSend {
+    private val lock = Any()
+    private val delays = mutableListOf<Long>()
+
+    @Volatile
+    var isScheduled = false
+        private set
+
+    val scheduledDelays: List<Long> get() = synchronized(lock) { delays.toList() }
+
+    override fun schedule(delayMillis: Long) {
+        synchronized(lock) { delays += delayMillis }
+        isScheduled = true
+    }
+
+    override fun cancel() {
+        isScheduled = false
+    }
+}
+
 /** Diagnostics like Android's, so tests don't depend on the device. */
 internal val testDiagnostics = mapOf<String, Any>(
     Diagnostics.CPU_PERCENT to 3L,
@@ -132,6 +154,8 @@ internal fun makeDavy(
     debugHistoryLimit: Int = 200,
     initialMode: DavyConfiguration.Mode = DavyConfiguration.Mode.FULL,
     lifecycle: LifecycleSource? = null,
+    backgroundSend: BackgroundSend? = null,
+    retryPolicy: RetryPolicy = RetryPolicy(initialDelay = 60.seconds, maxDelay = 60.seconds),
     session: Session = testSession(environment, info),
 ): Davy = Davy(
     configuration = DavyConfiguration(
@@ -152,9 +176,10 @@ internal fun makeDavy(
     session = session,
     storageDirectory = directory,
     transport = transport,
-    retryPolicy = RetryPolicy(initialDelay = 60.seconds, maxDelay = 60.seconds),
+    retryPolicy = retryPolicy,
     captureDiagnostics = { testDiagnostics },
     lifecycle = lifecycle,
+    backgroundSend = backgroundSend,
 )
 
 /** Runs [block] as a coroutine, without kotlinx.coroutines, and waits for it to finish. */

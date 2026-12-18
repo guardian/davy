@@ -8,11 +8,14 @@ import com.gu.davy.network.RetryPolicy
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.InfoValues
 import com.gu.davy.payload.Session
+import com.gu.davy.platform.BackgroundSend
 import com.gu.davy.platform.Diagnostics
+import com.gu.davy.platform.JobSchedulerBackgroundSend
 import com.gu.davy.platform.LifecycleSource
 import com.gu.davy.platform.ProcessLifecycleSource
 import java.io.Closeable
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -27,20 +30,22 @@ import kotlin.math.roundToLong
  * telemetry.log(Event.Error("payment_declined"))
  * ```
  *
- * Create one instance when the app starts, for example in `Application.onCreate`, and keep it for
- * the app's lifetime. Each instance starts a new session and owns the events in its storage
- * directory.
+ * Create one instance when the app starts, in `Application.onCreate`, and keep it for the app's
+ * lifetime. Each instance starts a new session and owns the events in its storage directory.
  *
  * [log] and [flush] return immediately and can be called from any thread. Events are processed in
  * the order they are logged, and sent as described by the shared spec, `Spec/openapi.yaml`.
  *
  * Events are sent when [DavyConfiguration.batchSize] events are pending, when
  * [DavyConfiguration.debounceInterval] passes without a new event, when the app moves to the
- * background, and on the next launch for anything left over. Events are only removed after the
- * server responds with a 2xx status, or with a status meaning they will never be accepted, such as
- * 400; otherwise they are retried later with exponential backoff. A 429 or 503 response with a
- * `Retry-After` header pauses all sending for that long. Events older than
- * [DavyConfiguration.maxEventAge] are discarded.
+ * background, and on the next launch for anything left over. If events are still pending when the
+ * app moves to the background or sending fails, Android is also asked to send them once the device
+ * is online, starting the app in the background if needed, which runs `Application.onCreate`.
+ *
+ * Events are only removed after the server responds with a 2xx status, or with a status meaning
+ * they will never be accepted, such as 400; otherwise they are retried later with exponential
+ * backoff. A 429 or 503 response with a `Retry-After` header pauses all sending for that long.
+ * Events older than [DavyConfiguration.maxEventAge] are discarded.
  */
 public class Davy internal constructor(
     /** The configuration this instance was created with. */
@@ -51,6 +56,7 @@ public class Davy internal constructor(
     retryPolicy: RetryPolicy,
     private val captureDiagnostics: () -> Map<String, Any>,
     lifecycle: LifecycleSource?,
+    backgroundSend: BackgroundSend? = null,
 ) : Closeable {
     /**
      * Creates an instance with a new session and starts sending any events left over from a
@@ -64,9 +70,13 @@ public class Davy internal constructor(
         retryPolicy = RetryPolicy(),
         captureDiagnostics = Diagnostics(context.applicationContext)::capture,
         lifecycle = ProcessLifecycleSource(),
+        backgroundSend = JobSchedulerBackgroundSend(context),
     ) {
         if (!OkHttpTransport.allows(configuration.endpoint, configuration.allowsInsecureHttp)) {
-            Log.e(TAG, "Davy's endpoint ${configuration.endpoint} isn't HTTPS, so events will be stored but never sent. Use an https URL, or set allowsInsecureHttp during development.")
+            Log.e(
+                TAG,
+                "Davy's endpoint ${configuration.endpoint} isn't HTTPS, so events will be stored but never sent. Use an https URL, or set allowsInsecureHttp during development."
+            )
         }
     }
 
@@ -78,17 +88,39 @@ public class Davy internal constructor(
      */
     public val sessionId: UUID = session.id
 
-    private val pipeline = EventPipeline(session, configuration, storageDirectory, transport, retryPolicy).also { it.start() }
+    private val pipeline = EventPipeline(
+            session,
+            configuration,
+            storageDirectory,
+            transport,
+            retryPolicy,
+            backgroundSend
+        ).also { it.start() }
 
     private val lifecycleObservation: Closeable? = lifecycle?.observe(
         onForeground = {
-            if (configuration.logsAppLifecycleEvents) pipeline.log(EventRecord.from(Event.APP_FOREGROUNDED, now()))
+            if (configuration.logsAppLifecycleEvents) pipeline.log(
+                EventRecord.from(
+                    Event.APP_FOREGROUNDED,
+                    now()
+                )
+            )
         },
         onBackground = {
-            if (configuration.logsAppLifecycleEvents) pipeline.log(EventRecord.from(Event.APP_BACKGROUNDED, now()))
+            if (configuration.logsAppLifecycleEvents) pipeline.log(
+                EventRecord.from(
+                    Event.APP_BACKGROUNDED,
+                    now()
+                )
+            )
             pipeline.flush()
+            pipeline.scheduleBackgroundSend()
         },
     )
+
+    init {
+        synchronized(Davy) { live = WeakReference(this) }
+    }
 
     /**
      * Records a breadcrumb or error. Returns immediately; the event is persisted and sent in the
@@ -232,7 +264,8 @@ public class Davy internal constructor(
      * [listener] is called on a background thread, one call at a time, so switch to the main
      * thread to update views.
      */
-    public fun addDebugListener(listener: (DavyDebugSnapshot) -> Unit): Closeable = pipeline.addDebugListener(listener)
+    public fun addDebugListener(listener: (DavyDebugSnapshot) -> Unit): Closeable =
+        pipeline.addDebugListener(listener)
 
     /**
      * Forgets the events recorded as sent and the requests recorded as finished, so
@@ -248,6 +281,9 @@ public class Davy internal constructor(
      * disk, and are sent by the next instance that uses the same storage directory.
      */
     override fun close() {
+        synchronized(Davy) {
+            if (live?.get() === this) live = null
+        }
         lifecycleObservation?.close()
         pipeline.close()
     }
@@ -256,14 +292,20 @@ public class Davy internal constructor(
     private fun eventToLog(event: Event): Event? {
         val action = configuration.onInvalidEventName
         if (action == InvalidEventNameAction.SEND || Event.isLowerSnakeCase(event.name)) return event
-        val problem = "Davy event name \"${event.name}\" isn't lower snake case, for example \"checkout_started\"."
+        val problem =
+            "Davy event name \"${event.name}\" isn't lower snake case, for example \"checkout_started\"."
         return when (action) {
             InvalidEventNameAction.CRASH -> throw IllegalArgumentException(problem)
             InvalidEventNameAction.LOG_ERROR -> {
                 Log.e(TAG, "Discarded event. $problem")
                 null
             }
-            InvalidEventNameAction.SEND_ERROR -> Event.Error(Event.INVALID_NAME_ERROR_NAME, mapOf(Event.REJECTED_NAME_INFO_KEY to event.name))
+
+            InvalidEventNameAction.SEND_ERROR -> Event.Error(
+                Event.INVALID_NAME_ERROR_NAME,
+                mapOf(Event.REJECTED_NAME_INFO_KEY to event.name)
+            )
+
             InvalidEventNameAction.IGNORE -> null
             InvalidEventNameAction.SEND -> event
         }
@@ -274,7 +316,14 @@ public class Davy internal constructor(
     public companion object {
         private const val TAG = "Davy"
 
+        /** The most recently created instance, so the background job can send its pending events. */
+        private var live: WeakReference<Davy>? = null
+
+        /** The most recently created instance, if it's still open. */
+        internal fun liveInstance(): Davy? = synchronized(this) { live?.get() }
+
         /** `davy` in the app's no-backup files directory, so pending events aren't backed up. */
-        public fun defaultStorageDirectory(context: Context): File = File(context.noBackupFilesDir, "davy")
+        public fun defaultStorageDirectory(context: Context): File =
+            File(context.noBackupFilesDir, "davy")
     }
 }

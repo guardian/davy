@@ -23,7 +23,7 @@ The Kotlin library, in `Android/davy/src/main/kotlin/com/gu/davy`, is split by r
 - **`payload`:** What's sent to the server and stored on disk, as defined in `Spec/openapi.yaml`: events, sessions, the rules for `info` values, and the JSON encoding. Changes here usually mean changing the spec, fixtures, and Swift client too.
 - **`network`:** HTTP: building and sending requests, reading responses and `Retry-After`, and how long to wait before retrying.
 - **`storage`:** Saving pending events to disk and reading them back.
-- **`platform`:** Android system hooks: diagnostics added to errors, and when the app moves between the foreground and background.
+- **`platform`:** Android system hooks: diagnostics added to errors, when the app moves between the foreground and background, and the JobScheduler job that sends pending events after the app has closed.
 - **`debug`:** Search and filtering for `DavyDebugActivity`.
 
 ## Keeping the clients in step

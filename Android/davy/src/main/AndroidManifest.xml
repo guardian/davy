@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
         <!-- Lists pending and sent events during development. Only Davy starts it. -->
@@ -9,6 +10,11 @@
             android:name=".DavyDebugActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.Light.DarkActionBar" />
+
+        <service
+            android:name=".platform.DavyJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>
