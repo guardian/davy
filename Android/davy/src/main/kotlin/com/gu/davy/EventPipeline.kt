@@ -61,7 +61,9 @@ internal class EventPipeline(
     private val failuresFile = File(storageDirectory, "failures-${requestBuilder.destination}")
 
     /** Runs every change to the state below, one at a time. */
-    private val executor = ScheduledThreadPoolExecutor(1) { Thread(it, "Davy").apply { isDaemon = true } }.apply {
+    private val executor = ScheduledThreadPoolExecutor(1) {
+        Thread(it, "Davy").apply { isDaemon = true }
+    }.apply {
         executeExistingDelayedTasksAfterShutdownPolicy = false
         removeOnCancelPolicy = true
     }

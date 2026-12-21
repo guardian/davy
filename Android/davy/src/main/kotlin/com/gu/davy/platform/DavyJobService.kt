@@ -14,6 +14,8 @@ import com.gu.davy.Davy
  * the events are sent the next time the app creates one.
  */
 internal class DavyJobService : JobService() {
+
+    /** Starts sending pending events. Returns `true` so Android keeps the app running until [jobFinished] is called. */
     override fun onStartJob(params: JobParameters): Boolean {
         val davy = Davy.liveInstance()
         if (davy == null) {
@@ -24,7 +26,7 @@ internal class DavyJobService : JobService() {
         return true
     }
 
-    // Davy schedules a new job itself if events are still pending
+    /** Called if Android interrupts the job. Returns `false`, since Davy schedules a new job itself if events are still pending. */
     override fun onStopJob(params: JobParameters): Boolean = false
 
     private companion object {

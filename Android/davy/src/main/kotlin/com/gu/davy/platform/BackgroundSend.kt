@@ -9,16 +9,16 @@ import android.util.Log
 
 /** Asks Android to send pending events later, even if the app's process has stopped by then. */
 internal interface BackgroundSend {
-    /** Sends pending events once the device is online and [delayMillis] have passed, replacing any earlier request. */
     fun schedule(delayMillis: Long)
-
-    /** Withdraws the request, for example once nothing is pending. */
     fun cancel()
 }
 
 /**
  * Schedules a [DavyJobService] job. Android runs it once the device is online, starting the app's
- * process if needed, and drops it if the device restarts.
+ * process if needed.
+ *
+ * The job, not the pending events, is lost if the device restarts or the user force-stops the app.
+ * The events stay on disk and are sent the next time the app opens.
  */
 internal class JobSchedulerBackgroundSend(context: Context) : BackgroundSend {
 
@@ -38,6 +38,7 @@ internal class JobSchedulerBackgroundSend(context: Context) : BackgroundSend {
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setMinimumLatency(delayMillis.coerceAtLeast(0))
             .build()
+
         try {
             scheduler?.schedule(job)
         } catch (exception: RuntimeException) {
