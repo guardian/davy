@@ -9,6 +9,7 @@ import com.gu.davy.network.deliver
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.EventRecord
 import com.gu.davy.payload.Session
+import com.gu.davy.platform.BackgroundSend
 import com.gu.davy.platform.Diagnostics
 import com.gu.davy.storage.FileEventStore
 import com.gu.davy.storage.StoredEvent
@@ -38,6 +39,8 @@ import kotlin.math.ceil
  * - A `Retry-After` pause stops all requests until it ends, even when flushing, and is persisted so
  *   a relaunch doesn't skip it.
  * - Rejected events are discarded so they don't block the queue.
+ * - While events are pending after backgrounding, a failure, or a pause, a [BackgroundSend] is
+ *   scheduled for when sending could resume, so they're sent even if the process stops first.
  */
 internal class EventPipeline(
     private var session: Session,
@@ -45,6 +48,7 @@ internal class EventPipeline(
     private val storageDirectory: File,
     private val transport: EventTransport,
     private val retryPolicy: RetryPolicy,
+    private val backgroundSend: BackgroundSend? = null,
 ) {
     /** Pending events to send in one request, all from the same session. */
     private class Delivery(val stored: List<StoredEvent>, val session: Session, val events: List<EventRecord>)
@@ -54,9 +58,12 @@ internal class EventPipeline(
     private val batchSize = configuration.batchSize.coerceAtLeast(1)
     private val requestBuilder = RequestBuilder(configuration)
     private val pauseFile = File(storageDirectory, "paused-until-${requestBuilder.destination}")
+    private val failuresFile = File(storageDirectory, "failures-${requestBuilder.destination}")
 
     /** Runs every change to the state below, one at a time. */
-    private val executor = ScheduledThreadPoolExecutor(1) { Thread(it, "Davy").apply { isDaemon = true } }.apply {
+    private val executor = ScheduledThreadPoolExecutor(1) {
+        Thread(it, "Davy").apply { isDaemon = true }
+    }.apply {
         executeExistingDelayedTasksAfterShutdownPolicy = false
         removeOnCancelPolicy = true
     }
@@ -71,11 +78,17 @@ internal class EventPipeline(
 
     /** Waits out a backoff or a server-requested pause, then sends again. */
     private var retry: ScheduledFuture<*>? = null
+
+    /** When the current retry backoff ends, as a [System.currentTimeMillis] timestamp. */
+    private var backoffUntil: Long? = null
     private var isDraining = false
     private var consecutiveFailures = 0
 
-    /** When a server-requested pause ends, in milliseconds since 1970. */
+    /** When a server-requested pause ends, as a [System.currentTimeMillis] timestamp. */
     private var pausedUntil: Long? = null
+
+    /** Whether a background send may be scheduled, including one left by an earlier launch. */
+    private var mayHaveBackgroundSend = true
 
     /** Whether events are stored and sent. */
     private var mode = configuration.initialMode
@@ -85,6 +98,12 @@ internal class EventPipeline(
 
     /** Whether discarding events over the maximum pending events has been logged, so it's logged once rather than for every event. */
     private var hasLoggedDiscardingOverMaxPendingEvents = false
+
+    /**
+     * Callbacks from [flush] and [sendInBackground] calls waiting for the current drain,
+     * which sends the pending events on disk until none are left, or a request fails.
+     * Several callers can wait on the same drain, since only one runs at a time.
+     */
     private val flushCompletions = mutableListOf<() -> Unit>()
 
     /** Events the server responded to, oldest first, up to the debug history limit. */
@@ -123,8 +142,9 @@ internal class EventPipeline(
             pruneExpiredEvents()
             discardEventsOverMaxPendingEvents()
             restorePause()
+            restoreConsecutiveFailures()
             recordLeftoverEventsAsLogged()
-            if (store.count > 0) requestSend(force = false)
+            if (store.count > 0) requestSend(force = false) else cancelBackgroundSend()
         }
     }
 
@@ -154,6 +174,37 @@ internal class EventPipeline(
     }
 
     /**
+     * Sends all pending events for a [BackgroundSend], then calls [onComplete] once the attempt
+     * finishes. Unlike [flush], a retry backoff that hasn't ended is respected, since a newer
+     * [BackgroundSend] was scheduled for its end. Once the backoff has ended, it sends even if the
+     * retry timer hasn't fired yet, because the timer doesn't count time the device spends asleep.
+     */
+    fun sendInBackground(onComplete: () -> Unit) {
+        val submitted = submit {
+            requestSend(force = !isBackingOff())
+            if (isDraining) flushCompletions += onComplete else onComplete()
+        }
+        if (!submitted) onComplete()
+    }
+
+    /**
+     * Whether a retry backoff is in effect.
+     * Unlike [retry], this counts time the device spends asleep.
+     */
+    private fun isBackingOff(): Boolean {
+        val until = backoffUntil ?: return false
+        return now() < until
+    }
+
+    /**
+     * Schedules a [BackgroundSend] if events are pending, so they're sent even if the process stops
+     * before the current attempt finishes. Called when the app moves to the background.
+     */
+    fun scheduleBackgroundSend() {
+        submit { scheduleBackgroundSend(delayMillis = 0) }
+    }
+
+    /**
      * Changes whether events are stored and sent, first deleting every stored event and the debug
      * history if [deletingEvents] is set.
      */
@@ -171,11 +222,13 @@ internal class EventPipeline(
                     Log.i(TAG, "Sending stopped; events will be stored but not sent")
                     debounce?.cancel(false)
                     debounce = null
+                    cancelBackgroundSend()
                 }
                 DavyConfiguration.Mode.OFF -> {
                     Log.i(TAG, "Stopped; events will be neither stored nor sent")
                     debounce?.cancel(false)
                     debounce = null
+                    cancelBackgroundSend()
                 }
             }
         }
@@ -199,7 +252,7 @@ internal class EventPipeline(
         submit {
             debounce?.cancel(false)
             retry?.cancel(false)
-            completeFlushes()
+            notifySendFinished()
             debugListeners.clear()
         }
         executor.shutdown()
@@ -234,7 +287,10 @@ internal class EventPipeline(
         if (mode == DavyConfiguration.Mode.OFF) return
         val storedRecord = recordWithinMaxEventSize(record) ?: return
         try {
-            store.append(DavyJson.pendingEvent(session, storedRecord, requestBuilder.destination).toByteArray(), storedRecord.timestampMillis)
+            store.append(
+                DavyJson.pendingEvent(session, storedRecord, requestBuilder.destination)
+                    .toByteArray(), storedRecord.timestampMillis
+            )
         } catch (exception: IOException) {
             Log.e(TAG, "Failed to store event", exception)
             return
@@ -295,6 +351,7 @@ internal class EventPipeline(
         if (force) {
             retry?.cancel(false)
             retry = null
+            backoffUntil = null
         }
         if (retry != null || isDraining) return
 
@@ -373,7 +430,7 @@ internal class EventPipeline(
             DeliveryOutcome.Delivered -> {
                 store.remove(delivery.stored)
                 recordSent(delivery, DavyDebugSnapshot.SentEvent.Outcome.Delivered)
-                consecutiveFailures = 0
+                setConsecutiveFailures(0)
                 sendNext()
             }
             is DeliveryOutcome.Rejected -> {
@@ -404,8 +461,10 @@ internal class EventPipeline(
             schedulePauseEnd()
         } else if (failed) {
             scheduleRetry()
+        } else if (store.count == 0) {
+            cancelBackgroundSend()
         }
-        completeFlushes()
+        notifySendFinished()
     }
 
     /** Discards the oldest events over the maximum pending events, not counting any in a request in flight. */
@@ -420,7 +479,7 @@ internal class EventPipeline(
         debugStateDidChange()
     }
 
-    private fun completeFlushes() {
+    private fun notifySendFinished() {
         val completions = flushCompletions.toList()
         flushCompletions.clear()
         completions.forEach { it() }
@@ -468,13 +527,48 @@ internal class EventPipeline(
     }
 
     private fun scheduleRetry() {
-        consecutiveFailures += 1
-        val delay = retryPolicy.delay(consecutiveFailures)
+        setConsecutiveFailures(consecutiveFailures + 1)
+        val backoffDuration = retryPolicy.backoffDuration(consecutiveFailures)
         retry?.cancel(false)
-        retry = schedule(delay.inWholeMilliseconds) {
+        backoffUntil = now() + backoffDuration.inWholeMilliseconds
+        retry = schedule(backoffDuration.inWholeMilliseconds) {
             retry = null
+            backoffUntil = null
             requestSend(force = false)
         }
+        scheduleBackgroundSend(backoffDuration.inWholeMilliseconds)
+    }
+
+    /**
+     * Updates the number of failures in a row, which sets the backoff, and stores it so a relaunch,
+     * such as one started by a [BackgroundSend], continues the backoff rather than restarting it.
+     */
+    private fun setConsecutiveFailures(count: Int) {
+        // Already saved usually due to successful send, so skip the disk
+        if (count == consecutiveFailures) return
+        consecutiveFailures = count
+
+        try {
+            if (count == 0) {
+                failuresFile.delete()
+            } else {
+                val temporary = File(storageDirectory, "${failuresFile.name}.tmp")
+                temporary.writeText(count.toString())
+                if (!temporary.renameTo(failuresFile)) throw IOException("Failed to move $temporary into place")
+            }
+        } catch (exception: IOException) {
+            Log.e(TAG, "Failed to store the failure count", exception)
+        }
+    }
+
+    /** Continues the backoff from a previous launch. */
+    private fun restoreConsecutiveFailures() {
+        val stored = try {
+            failuresFile.readText().trim().toIntOrNull()
+        } catch (_: IOException) {
+            null
+        }
+        consecutiveFailures = stored?.coerceAtLeast(0) ?: 0
     }
 
     /** Pauses sending for a server's `Retry-After` value, unless a longer pause is already set. */
@@ -518,6 +612,25 @@ internal class EventPipeline(
             pauseFile.delete()
             requestSend(force = false)
         }
+        scheduleBackgroundSend(delayMillis = 0)
+    }
+
+    /**
+     * Schedules a [BackgroundSend] for after [delayMillis] and any server-requested pause, unless
+     * nothing is pending or sending is stopped.
+     */
+    private fun scheduleBackgroundSend(delayMillis: Long) {
+        val backgroundSend = backgroundSend ?: return
+        if (mode != DavyConfiguration.Mode.FULL || store.count == 0) return
+        val pause = pausedUntil?.let { it - now() } ?: 0
+        backgroundSend.schedule(maxOf(delayMillis, pause))
+        mayHaveBackgroundSend = true
+    }
+
+    private fun cancelBackgroundSend() {
+        if (!mayHaveBackgroundSend) return
+        backgroundSend?.cancel()
+        mayHaveBackgroundSend = false
     }
 
     private fun pruneExpiredEvents() {
@@ -535,7 +648,14 @@ internal class EventPipeline(
         val limit = configuration.debugHistoryLimit
         if (limit > 0) {
             delivery.events.takeLast(limit).forEach { record ->
-                sentHistory.addLast(DavyDebugSnapshot.SentEvent(DavyDebugSnapshot.LoggedEvent(record, delivery.session), sentAt, outcome))
+                sentHistory.addLast(
+                    DavyDebugSnapshot.SentEvent(
+                        DavyDebugSnapshot.LoggedEvent(
+                            record,
+                            delivery.session
+                        ), sentAt, outcome
+                    )
+                )
             }
             while (sentHistory.size > limit) sentHistory.removeFirst()
         }

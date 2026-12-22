@@ -28,7 +28,7 @@ Gradle then builds `com.gu:davy` from the checkout instead of downloading it.
 
 ## Creating the instance
 
-Create one instance when your app starts and keep it for the app's lifetime. The usual place is your `Application` subclass:
+Create one instance in your `Application` subclass's `onCreate` and keep it for the app's lifetime. Don't create it later, for example the first time a screen needs it: Android can start your app in the background to send pending events, which runs `onCreate` but no activities. See [Sending after the app closes](#how-it-behaves-on-android).
 
 ```kotlin
 import android.app.Application
@@ -52,7 +52,9 @@ class MyApplication : Application() {
 }
 ```
 
-Register it in your manifest with `<application android:name=".MyApplication" …>`, then reach it from an activity with `(application as MyApplication).telemetry`, or provide it through your dependency injection. `log` and `flush` can be called from any thread.
+Register it in your manifest with `<application android:name=".MyApplication" …>`, then reach it from an activity with `(application as MyApplication).telemetry`, or provide it through your dependency injection. With Hilt, inject it into your `@HiltAndroidApp` class, for example `@Inject lateinit var telemetry: Davy`, so it's created in `onCreate`. `log` and `flush` can be called from any thread.
+
+`onCreate` also runs when Android starts your app in the background, for example to send pending events or deliver a push notification, so an `app_launched` breadcrumb logged there counts those too. To count only launches the user sees, log it from your first activity instead.
 
 ## Showing the debug screen
 
@@ -67,6 +69,7 @@ Or use `DavyDebugActivity.intent(context, telemetry)` to start it some other way
 ## How it behaves on Android
 
 - **Backgrounding.** The app is in the background once none of its activities are started, as reported by AndroidX Lifecycle's `ProcessLifecycleOwner` up to about 700 ms after the last one stops; an activity being recreated, such as on rotation, doesn't count. Pending events are sent then. Android can suspend the app soon after, so this is best effort, and anything not sent is sent on the next launch.
+- **Sending after the app closes.** If events are still pending when the app moves to the background or a send fails, Davy schedules a JobScheduler job that sends them once the device is online, after any retry delay or `Retry-After` pause, and cancels it once nothing is pending or sending stops. If the app's process has stopped, Android starts it in the background to run the job, which runs `Application.onCreate` but no activities, so the job uses the instance created there; without one, the events wait until the next launch. Android decides when the job runs, which can be hours later under Doze, and drops it if the device restarts or the user force-stops the app. The job runs silently, with no notification. Davy declares the `ACCESS_NETWORK_STATE` permission it needs, which Android grants automatically.
 - **Manifest.** `ProcessLifecycleOwner` is set up at launch by AndroidX Startup, so keep its `InitializationProvider` and the `androidx.lifecycle.ProcessLifecycleInitializer` entry under it in your merged manifest. If you remove either, Davy can't tell when the app moves to the background: it doesn't send pending events or log `app_backgrounded` and `app_foregrounded` then, though events are still sent in batches, after the debounce interval, and on the next launch. Initializing `ProcessLifecycleInitializer` yourself instead doesn't work: Lifecycle throws an `IllegalStateException` unless Startup ran it at launch.
 - **Storage.** Pending events are stored in `davy` in the app's no-backup files directory, from `Davy.defaultStorageDirectory(context)`, so they're never backed up. If you set `storageDirectory`, choose a directory in `noBackupFilesDir` too, since Davy can't exclude other directories from Auto Backup.
 - **Coroutines.** `flushAndWait()` and `debugSnapshot()` are `suspend` functions, and the block passed to `measure` can suspend when called from a coroutine. Davy itself doesn't use kotlinx.coroutines, though AndroidX Lifecycle depends on it.
