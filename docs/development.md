@@ -21,10 +21,10 @@ The Kotlin library, in `Android/davy/src/main/kotlin/com/gu/davy`, is split by r
 
 - **`com.gu.davy`:** The public API apps import (`Davy`, `DavyConfiguration`, `Event`, `DavyDebugSnapshot`, `DavyDebugActivity`), and `EventPipeline`, which stores and sends events using the packages below.
 - **`payload`:** What's sent to the server and stored on disk, as defined in `Spec/openapi.yaml`: events, sessions, the rules for `info` values, and the JSON encoding. Changes here usually mean changing the spec, fixtures, and Swift client too.
-- **`network`:** HTTP: building and sending requests, reading responses and `Retry-After`, and how long to wait before retrying.
+- **`network`:** HTTP: building and sending requests, reading responses and `Retry-After`, and when sending may resume after a failure or pause (`SendBackoff`).
 - **`storage`:** Saving pending events to disk and reading them back.
 - **`platform`:** Android system hooks: diagnostics added to errors, when the app moves between the foreground and background, and the JobScheduler job that sends pending events after the app has closed.
-- **`debug`:** Search and filtering for `DavyDebugActivity`.
+- **`debug`:** Development only: what the debug screen shows, recorded as Davy sends (`DebugScreenData`), and search and filtering for `DavyDebugActivity`.
 
 ## Keeping the clients in step
 
