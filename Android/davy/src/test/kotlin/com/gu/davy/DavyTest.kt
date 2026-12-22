@@ -637,7 +637,8 @@ class DavyTest {
         telemetry.flushAndWaitBlocking()
         assertEquals(1, transport.attempts)
 
-        assertTrue(waitUntil { transport.sentNames == listOf("event_0", "event_1") })
+        // WorkManager sends once the pause ends.
+        assertTrue(waitUntil { telemetry.sendFromWorkerBlocking(); transport.sentNames == listOf("event_0", "event_1") })
     }
 
     @Test

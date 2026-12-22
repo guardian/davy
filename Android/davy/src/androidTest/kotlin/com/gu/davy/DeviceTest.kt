@@ -1,15 +1,11 @@
 package com.gu.davy
 
-import android.app.job.JobScheduler
-import android.content.ComponentName
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gu.davy.payload.DavyJson
 import com.gu.davy.payload.Session
-import com.gu.davy.platform.DavyJobService
 import com.gu.davy.platform.Diagnostics
-import com.gu.davy.platform.JobSchedulerBackgroundSend
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,7 +23,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/** Checks what only a real device can: the data Davy reads from Android, sending over its HTTP stack, and scheduling jobs. */
+/** Checks what only a real device can: the data Davy reads from Android, and sending over its HTTP stack. */
 @RunWith(AndroidJUnit4::class)
 class DeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -65,24 +61,6 @@ class DeviceTest {
             val states = setOf("none", "light", "moderate", "severe", "critical", "emergency", "shutdown")
             assertTrue("$info", info[Diagnostics.THERMAL_STATE] in states)
         }
-    }
-
-    @Test
-    fun backgroundSendsAreScheduledWithJobScheduler() {
-        val backgroundSend = JobSchedulerBackgroundSend(context)
-        val scheduler = context.getSystemService(JobScheduler::class.java).let {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) it.forNamespace(JobSchedulerBackgroundSend.NAMESPACE) else it
-        }
-        fun pendingJobs() = scheduler.allPendingJobs.filter { it.id == JobSchedulerBackgroundSend.JOB_ID }
-
-        // Long enough that it doesn't run during the test.
-        backgroundSend.schedule(delayMillis = 3_600_000)
-        val job = pendingJobs().single()
-        assertEquals(ComponentName(context, DavyJobService::class.java), job.service)
-        assertEquals(3_600_000L, job.minLatencyMillis)
-
-        backgroundSend.cancel()
-        assertTrue(pendingJobs().isEmpty())
     }
 
     @Test

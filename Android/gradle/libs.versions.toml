@@ -5,6 +5,8 @@ agp = "9.5.1"
 # API 37, which would force every app using Davy to do the same; 5.3.2 requires nothing.
 okhttp = "5.3.2"
 lifecycle = "2.6.2"
+# Experiment: matches the News app; lower to the oldest version Davy needs if this approach is kept.
+workmanager = "2.12.0"
 junit = "4.13.2"
 json = "20260814"
 snakeyaml = "2.7"
@@ -15,6 +17,8 @@ metalava = "0.5.1"
 [libraries]
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycle" }
+androidx-work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "workmanager" }
+androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "workmanager" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 json = { group = "org.json", name = "json", version.ref = "json" }
 snakeyaml = { group = "org.yaml", name = "snakeyaml", version.ref = "snakeyaml" }

@@ -10,9 +10,9 @@ import com.gu.davy.payload.InfoValues
 import com.gu.davy.payload.Session
 import com.gu.davy.platform.BackgroundSend
 import com.gu.davy.platform.Diagnostics
-import com.gu.davy.platform.JobSchedulerBackgroundSend
 import com.gu.davy.platform.LifecycleSource
 import com.gu.davy.platform.ProcessLifecycleSource
+import com.gu.davy.platform.WorkManagerBackgroundSend
 import java.io.Closeable
 import java.io.File
 import java.lang.ref.WeakReference
@@ -70,7 +70,7 @@ public class Davy internal constructor(
         retryPolicy = RetryPolicy(),
         captureDiagnostics = Diagnostics(context.applicationContext)::capture,
         lifecycle = ProcessLifecycleSource(),
-        backgroundSend = JobSchedulerBackgroundSend(context),
+        backgroundSend = WorkManagerBackgroundSend(context),
     ) {
         if (!OkHttpTransport.allows(configuration.endpoint, configuration.allowsInsecureHttp)) {
             Log.e(
@@ -247,9 +247,9 @@ public class Davy internal constructor(
         pipeline.flush(onComplete)
     }
 
-    /** Like [flush], but respects a retry backoff that hasn't ended. */
-    internal fun sendInBackground(onComplete: () -> Unit) {
-        pipeline.sendInBackground(onComplete)
+    /** Like [flush], for WorkManager: calls [onComplete] with whether sending failed, so it can retry. */
+    internal fun sendFromWorker(onComplete: (failed: Boolean) -> Unit) {
+        pipeline.sendFromWorker(onComplete)
     }
 
     /**

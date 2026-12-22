@@ -1,6 +1,5 @@
 package com.gu.davy
 
-import com.gu.davy.network.RetryPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,12 +8,8 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 
-/** Android only: sending pending events with a JobScheduler job, even after the app has closed. */
+/** Android only: handing sending off to WorkManager, which retries and sends after the app has closed. */
 class BackgroundSendTest {
     private val directories = mutableListOf<File>()
     private val instances = mutableListOf<Davy>()
@@ -23,9 +18,6 @@ class BackgroundSendTest {
 
     private fun Davy.tracked(): Davy = also { instances += it }
 
-    /** No jitter, so delays are exact: 1, 2, 4, then 8 seconds for failures in a row. */
-    private val exactRetryPolicy = RetryPolicy(initialDelay = 1.seconds, maxDelay = 1.hours, jitter = 0.0)
-
     @After
     fun tearDown() {
         instances.forEach(Davy::close)
@@ -33,8 +25,8 @@ class BackgroundSendTest {
     }
 
     @Test
-    fun backgroundingWithPendingEventsSchedulesABackgroundSendUntilTheyAreSent() {
-        val transport = MockTransport().apply { setFailing(true) }
+    fun backgroundingWithPendingEventsSchedulesASendUntilTheyAreSent() {
+        val transport = MockTransport()
         val backgroundSend = FakeBackgroundSend()
         val lifecycle = FakeLifecycle()
         val telemetry = makeDavy(directory(), transport, lifecycle = lifecycle, backgroundSend = backgroundSend).tracked()
@@ -42,17 +34,15 @@ class BackgroundSendTest {
         telemetry.log(Event.Breadcrumb("checkout_started"))
         lifecycle.moveToForeground()
         lifecycle.moveToBackground()
-        assertTrue(waitUntil { backgroundSend.isScheduled })
-        assertTrue("${backgroundSend.scheduledDelays}", 0L in backgroundSend.scheduledDelays)
+        assertTrue(waitUntil { "schedule" in backgroundSend.scheduled })
 
-        transport.setFailing(false)
         telemetry.flushAndWaitBlocking()
         assertEquals(listOf("checkout_started"), transport.sentNames)
         assertFalse(backgroundSend.isScheduled)
     }
 
     @Test
-    fun failuresScheduleABackgroundSendAfterTheRetryDelay() {
+    fun aFailedSendIsHandedOffToWorkManager() {
         val transport = MockTransport().apply { setFailing(true) }
         val backgroundSend = FakeBackgroundSend()
         val telemetry = makeDavy(directory(), transport, backgroundSend = backgroundSend).tracked()
@@ -60,14 +50,12 @@ class BackgroundSendTest {
         telemetry.log(Event.Breadcrumb("checkout_started"))
         telemetry.flushAndWaitBlocking()
 
-        // The tests' retry policy waits 60 seconds, shortened by up to half at random.
+        assertEquals(listOf("afterFailure"), backgroundSend.scheduled)
         assertTrue(backgroundSend.isScheduled)
-        val delay = backgroundSend.scheduledDelays.single()
-        assertTrue("$delay", delay in 30_000L..60_000L)
     }
 
     @Test
-    fun serverRequestedPausesDelayTheBackgroundSend() {
+    fun aServerRequestedPauseReplacesTheScheduledSend() {
         val transport = MockTransport().apply { respond(503, mapOf("Retry-After" to "3600")) }
         val backgroundSend = FakeBackgroundSend()
         val telemetry = makeDavy(directory(), transport, backgroundSend = backgroundSend).tracked()
@@ -75,14 +63,59 @@ class BackgroundSendTest {
         telemetry.log(Event.Breadcrumb("checkout_started"))
         telemetry.flushAndWaitBlocking()
 
+        assertEquals(listOf("afterPause"), backgroundSend.scheduled)
         // The hour the server asked for, lengthened by up to 10% at random.
-        assertTrue(backgroundSend.isScheduled)
-        val delay = backgroundSend.scheduledDelays.last()
+        val delay = backgroundSend.pauseDelayMillis!!
         assertTrue("$delay", delay in 3_590_000L..3_960_000L)
     }
 
     @Test
-    fun stoppingCancelsTheBackgroundSend() {
+    fun afterAFailedSendNewEventsWaitForWorkManagerUnlessFlushed() {
+        val transport = MockTransport().apply { setFailing(true) }
+        val telemetry = makeDavy(directory(), transport, batchSize = 2, backgroundSend = FakeBackgroundSend()).tracked()
+        telemetry.log(Event.Breadcrumb("event_0"))
+        telemetry.flushAndWaitBlocking()
+        transport.setFailing(false)
+
+        // A full batch would normally be sent straight away.
+        telemetry.log(Event.Breadcrumb("event_1"))
+        telemetry.debugSnapshotBlocking()
+        assertEquals(1, transport.attempts)
+
+        telemetry.flushAndWaitBlocking()
+        assertEquals(listOf("event_0", "event_1"), transport.sentNames)
+    }
+
+    @Test
+    fun theWorkerReportsFailuresSoWorkManagerRetries() {
+        val transport = MockTransport().apply { setFailing(true) }
+        val telemetry = makeDavy(directory(), transport, backgroundSend = FakeBackgroundSend()).tracked()
+        telemetry.log(Event.Breadcrumb("checkout_started"))
+        telemetry.flushAndWaitBlocking()
+
+        // Sends even though the last send failed, since WorkManager decided when to retry.
+        assertTrue(telemetry.sendFromWorkerBlocking())
+        assertEquals(2, transport.attempts)
+
+        transport.setFailing(false)
+        assertFalse(telemetry.sendFromWorkerBlocking())
+        assertEquals(listOf("checkout_started"), transport.sentNames)
+    }
+
+    @Test
+    fun theWorkerRespectsAServerRequestedPause() {
+        val transport = MockTransport().apply { respond(503, mapOf("Retry-After" to "3600")) }
+        val telemetry = makeDavy(directory(), transport, backgroundSend = FakeBackgroundSend()).tracked()
+        telemetry.log(Event.Breadcrumb("checkout_started"))
+        telemetry.flushAndWaitBlocking()
+        transport.respond(200)
+
+        assertFalse(telemetry.sendFromWorkerBlocking())
+        assertEquals(1, transport.attempts)
+    }
+
+    @Test
+    fun stoppingCancelsTheScheduledSend() {
         val transport = MockTransport().apply { setFailing(true) }
         val backgroundSend = FakeBackgroundSend()
         val telemetry = makeDavy(directory(), transport, backgroundSend = backgroundSend).tracked()
@@ -119,64 +152,11 @@ class BackgroundSendTest {
         lifecycle.moveToBackground()
         telemetry.flushAndWaitBlocking()
 
-        assertTrue("${backgroundSend.scheduledDelays}", backgroundSend.scheduledDelays.isEmpty())
+        assertTrue("${backgroundSend.scheduled}", backgroundSend.scheduled.isEmpty())
     }
 
     @Test
-    fun retryBackoffSurvivesRelaunch() {
-        val directory = directory()
-        val transport = MockTransport().apply { setFailing(true) }
-        val first = makeDavy(directory, transport, retryPolicy = exactRetryPolicy)
-        first.log(Event.Breadcrumb("checkout_started"))
-        repeat(3) { first.flushAndWaitBlocking() }
-        first.close()
-
-        val backgroundSend = FakeBackgroundSend()
-        makeDavy(directory, transport, retryPolicy = exactRetryPolicy, backgroundSend = backgroundSend).tracked()
-
-        // The fourth failure in a row, rather than the first.
-        assertTrue(waitUntil { backgroundSend.scheduledDelays.isNotEmpty() })
-        assertEquals(8_000L, backgroundSend.scheduledDelays.first())
-    }
-
-    @Test
-    fun aSuccessfulSendResetsTheStoredBackoff() {
-        val directory = directory()
-        val transport = MockTransport().apply { setFailing(true) }
-        val first = makeDavy(directory, transport, retryPolicy = exactRetryPolicy)
-        first.log(Event.Breadcrumb("checkout_started"))
-        repeat(3) { first.flushAndWaitBlocking() }
-        transport.setFailing(false)
-        first.flushAndWaitBlocking()
-        first.close()
-
-        transport.setFailing(true)
-        val backgroundSend = FakeBackgroundSend()
-        val relaunched = makeDavy(directory, transport, retryPolicy = exactRetryPolicy, backgroundSend = backgroundSend).tracked()
-        relaunched.log(Event.Breadcrumb("checkout_finished"))
-        relaunched.flushAndWaitBlocking()
-
-        assertEquals(1_000L, backgroundSend.scheduledDelays.first())
-    }
-
-    @Test
-    fun theBackgroundSendRespectsARetryBackoffThatHasNotEnded() {
-        val transport = MockTransport().apply { setFailing(true) }
-        val telemetry = makeDavy(directory(), transport, backgroundSend = FakeBackgroundSend()).tracked()
-        telemetry.log(Event.Breadcrumb("checkout_started"))
-        // Fails, starting the tests' backoff of at least 30 seconds.
-        telemetry.flushAndWaitBlocking()
-        val attempts = transport.attempts
-
-        val finished = CountDownLatch(1)
-        telemetry.sendInBackground { finished.countDown() }
-
-        assertTrue(finished.await(5, TimeUnit.SECONDS))
-        assertEquals(attempts, transport.attempts)
-    }
-
-    @Test
-    fun theJobFindsTheOpenInstance() {
+    fun theWorkerFindsTheOpenInstance() {
         val telemetry = makeDavy(directory(), MockTransport())
         assertSame(telemetry, Davy.liveInstance())
 

@@ -1,62 +1,69 @@
 package com.gu.davy.platform
 
-import android.app.job.JobInfo
-import android.app.job.JobScheduler
-import android.content.ComponentName
 import android.content.Context
-import android.os.Build
 import android.util.Log
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
+import androidx.work.WorkRequest
+import java.util.concurrent.TimeUnit
 
-/** Asks Android to send pending events later, even if the app's process has stopped by then. */
+/**
+ * Asks WorkManager to send pending events once the device is online, even if the app's process has
+ * stopped by then. WorkManager owns the timing: retries after failures use its exponential backoff.
+ */
 internal interface BackgroundSend {
-    fun schedule(delayMillis: Long)
+    /** Sends once online. Keeps a send already scheduled, such as one waiting out a backoff or pause. */
+    fun schedule()
+
+    /** Like [schedule], after a failed send, so it waits before trying again. */
+    fun scheduleAfterFailure()
+
+    /** Replaces any scheduled send with one after a server-requested pause of [delayMillis]. */
+    fun scheduleAfterPause(delayMillis: Long)
+
     fun cancel()
 }
 
-/**
- * Schedules a [DavyJobService] job. Android runs it once the device is online, starting the app's
- * process if needed.
- *
- * The job, not the pending events, is lost if the device restarts or the user force-stops the app.
- * The events stay on disk and are sent the next time the app opens.
- */
-internal class JobSchedulerBackgroundSend(context: Context) : BackgroundSend {
-
-    private val context = context.applicationContext
-
-    private val scheduler: JobScheduler? by lazy {
-        val scheduler = this.context.getSystemService(JobScheduler::class.java)
-        if (scheduler != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            scheduler.forNamespace(NAMESPACE)
-        } else {
-            scheduler
-        }
-    }
-
-    override fun schedule(delayMillis: Long) {
-        val job = JobInfo.Builder(JOB_ID, ComponentName(context, DavyJobService::class.java))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setMinimumLatency(delayMillis.coerceAtLeast(0))
-            .build()
-
+/** Schedules [DavySendWorker] as unique work, so there's at most one send scheduled at a time. */
+internal class WorkManagerBackgroundSend(context: Context) : BackgroundSend {
+    private val workManager: WorkManager? by lazy {
         try {
-            scheduler?.schedule(job)
-        } catch (exception: RuntimeException) {
-            Log.e(TAG, "Failed to schedule sending pending events in the background", exception)
+            WorkManager.getInstance(context)
+        } catch (exception: IllegalStateException) {
+            Log.e(TAG, "WorkManager isn't initialized, so pending events are only sent while the app is running", exception)
+            null
         }
     }
+
+    // KEEP: a send already scheduled, such as a retry waiting out WorkManager's backoff, keeps its
+    // timing rather than being reset by backgrounding or another failure.
+    override fun schedule() = enqueue(delayMillis = 0, ExistingWorkPolicy.KEEP)
+
+    override fun scheduleAfterFailure() = enqueue(WorkRequest.MIN_BACKOFF_MILLIS, ExistingWorkPolicy.KEEP)
+
+    // REPLACE: a server's Retry-After pause wins over any backoff WorkManager had scheduled.
+    override fun scheduleAfterPause(delayMillis: Long) = enqueue(delayMillis, ExistingWorkPolicy.REPLACE)
 
     override fun cancel() {
-        try {
-            scheduler?.cancel(JOB_ID)
-        } catch (exception: RuntimeException) {
-            Log.e(TAG, "Failed to cancel sending pending events in the background", exception)
-        }
+        workManager?.cancelUniqueWork(WORK_NAME)
+    }
+
+    private fun enqueue(delayMillis: Long, policy: ExistingWorkPolicy) {
+        val request = OneTimeWorkRequest.Builder(DavySendWorker::class.java)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInitialDelay(delayMillis.coerceAtLeast(0), TimeUnit.MILLISECONDS)
+            // Replaces Davy's own backoff: 10s, doubling each retry, capped by WorkManager at 5 hours.
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS)
+            .build()
+        workManager?.enqueueUniqueWork(WORK_NAME, policy, request)
     }
 
     companion object {
         private const val TAG = "Davy"
-        const val NAMESPACE = "com.gu.davy"
-        val JOB_ID = NAMESPACE.hashCode()
+        const val WORK_NAME = "com.gu.davy.send"
     }
 }

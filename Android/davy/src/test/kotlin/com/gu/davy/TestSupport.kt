@@ -93,24 +93,38 @@ internal class FakeLifecycle : LifecycleSource, LifecycleOwner {
     }
 }
 
-/** Records the delays background sends are scheduled with, and whether one is scheduled now. */
+/** Records what's handed off to WorkManager, and whether a send is scheduled now. */
 internal class FakeBackgroundSend : BackgroundSend {
     private val lock = Any()
-    private val delays = mutableListOf<Long>()
+    private val calls = mutableListOf<String>()
 
     @Volatile
     var isScheduled = false
         private set
 
-    val scheduledDelays: List<Long> get() = synchronized(lock) { delays.toList() }
+    @Volatile
+    var pauseDelayMillis: Long? = null
+        private set
 
-    override fun schedule(delayMillis: Long) {
-        synchronized(lock) { delays += delayMillis }
-        isScheduled = true
+    /** `schedule`, `afterFailure`, or `afterPause`, in the order they were called. */
+    val scheduled: List<String> get() = synchronized(lock) { calls.toList() }
+
+    override fun schedule() = record("schedule")
+
+    override fun scheduleAfterFailure() = record("afterFailure")
+
+    override fun scheduleAfterPause(delayMillis: Long) {
+        pauseDelayMillis = delayMillis
+        record("afterPause")
     }
 
     override fun cancel() {
         isScheduled = false
+    }
+
+    private fun record(call: String) {
+        synchronized(lock) { calls += call }
+        isScheduled = true
     }
 }
 
@@ -155,7 +169,7 @@ internal fun makeDavy(
     initialMode: DavyConfiguration.Mode = DavyConfiguration.Mode.FULL,
     lifecycle: LifecycleSource? = null,
     backgroundSend: BackgroundSend? = null,
-    retryPolicy: RetryPolicy = RetryPolicy(initialDelay = 60.seconds, maxDelay = 60.seconds),
+    retryPolicy: RetryPolicy = RetryPolicy(),
     session: Session = testSession(environment, info),
 ): Davy = Davy(
     configuration = DavyConfiguration(
@@ -199,6 +213,18 @@ internal fun runSuspending(block: suspend () -> Unit) {
 internal val testDestination = RequestBuilder(DavyConfiguration(URI("https://example.com/events"))).destination
 
 internal fun Davy.flushAndWaitBlocking() = runSuspending { flushAndWait() }
+
+/** Sends as WorkManager's worker does, returning whether sending failed, so it would retry. */
+internal fun Davy.sendFromWorkerBlocking(): Boolean {
+    val finished = CountDownLatch(1)
+    var failed = false
+    sendFromWorker {
+        failed = it
+        finished.countDown()
+    }
+    check(finished.await(30, TimeUnit.SECONDS)) { "Timed out" }
+    return failed
+}
 
 internal fun Davy.debugSnapshotBlocking(): DavyDebugSnapshot {
     var snapshot: DavyDebugSnapshot? = null
