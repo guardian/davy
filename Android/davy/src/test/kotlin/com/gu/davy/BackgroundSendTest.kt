@@ -44,6 +44,8 @@ class BackgroundSendTest {
         lifecycle.moveToBackground()
         assertTrue(waitUntil { backgroundSend.isScheduled })
         assertTrue("${backgroundSend.scheduledDelays}", 0L in backgroundSend.scheduledDelays)
+        // The failed send has finished once it schedules its retry, so the flush below starts a new one.
+        assertTrue(waitUntil { backgroundSend.scheduledDelays.any { it > 0 } })
 
         transport.setFailing(false)
         telemetry.flushAndWaitBlocking()
