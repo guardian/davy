@@ -247,6 +247,11 @@ public class Davy internal constructor(
         pipeline.flush(onComplete)
     }
 
+    /** Like [flush], but respects a retry backoff that hasn't ended. */
+    internal fun sendInBackground(onComplete: () -> Unit) {
+        pipeline.sendInBackground(onComplete)
+    }
+
     /**
      * Returns the events waiting to be sent, the events and requests recently sent, and the most
      * recent failure to send, for checking your events during development. [DavyDebugActivity]

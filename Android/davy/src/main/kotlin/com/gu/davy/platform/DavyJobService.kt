@@ -22,7 +22,7 @@ internal class DavyJobService : JobService() {
             Log.e(TAG, "No Davy instance to send pending events; they'll be sent once one is created")
             return false
         }
-        davy.flush { jobFinished(params, false) }
+        davy.sendInBackground { jobFinished(params, false) }
         return true
     }
 

@@ -9,6 +9,8 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
@@ -155,6 +157,22 @@ class BackgroundSendTest {
         relaunched.flushAndWaitBlocking()
 
         assertEquals(1_000L, backgroundSend.scheduledDelays.first())
+    }
+
+    @Test
+    fun theBackgroundSendRespectsARetryBackoffThatHasNotEnded() {
+        val transport = MockTransport().apply { setFailing(true) }
+        val telemetry = makeDavy(directory(), transport, backgroundSend = FakeBackgroundSend()).tracked()
+        telemetry.log(Event.Breadcrumb("checkout_started"))
+        // Fails, starting the tests' backoff of at least 30 seconds.
+        telemetry.flushAndWaitBlocking()
+        val attempts = transport.attempts
+
+        val finished = CountDownLatch(1)
+        telemetry.sendInBackground { finished.countDown() }
+
+        assertTrue(finished.await(5, TimeUnit.SECONDS))
+        assertEquals(attempts, transport.attempts)
     }
 
     @Test
